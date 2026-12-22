@@ -1,0 +1,626 @@
+[
+  {
+    "topicId": 1,
+    "title": "Java 21 · Map.getOrDefault",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Map.html",
+    "concept": "Map 查询语义",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "HashMap 中已有映射 name → null。分别执行 getOrDefault(\"name\", \"访客\") 和 getOrDefault(\"city\", \"未知\")，其中 city 不存在，各返回什么？",
+    "hint": "想想默认值是依据值是否为空，还是依据映射是否存在。",
+    "points": [
+      {
+        "answer": "第一处返回 null，已有 name 的映射使默认值不生效。",
+        "followUp": "显式写入的空值会被默认值替换吗？",
+        "mistake": "第一处返回“访客”，因为 name 的值为空。",
+        "clarify": "name 这个键是否已经存在？这和普通 get 的结果能否判空是同一个问题吗？"
+      },
+      {
+        "answer": "第二处返回“未知”，因为不存在 city 这个键的映射。",
+        "followUp": "若键从未写入，getOrDefault 返回哪个值？",
+        "mistake": "第二处返回 null，默认值被忽略。",
+        "clarify": "对不存在的键，getOrDefault 的默认参数有什么作用？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · Arrays.asList 的数组视图",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Arrays.html",
+    "concept": "列表视图与修改",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "给定 String[] a = {\"A\", \"B\"} 和 List<String> b = Arrays.asList(a)。先执行 b.set(0, \"C\")，再尝试 b.add(\"D\")，分别会怎样？",
+    "hint": "区分替换已有元素和改变列表长度。",
+    "points": [
+      {
+        "answer": "set 成功，列表由原数组支持，a[0] 也会变为 C。",
+        "followUp": "通过列表改写首元素后，原数组中的对应位置是什么？",
+        "mistake": "set 会失败，因为 Arrays.asList 返回的列表完全不可修改。",
+        "clarify": "固定长度的约束是否禁止替换同一位置的元素？"
+      },
+      {
+        "answer": "add 试图改变固定长度，会抛出 UnsupportedOperationException。",
+        "followUp": "向固定长度的列表尾部追加新元素时会发生什么？",
+        "mistake": "add 会自动扩展原数组。",
+        "clarify": "Java 数组创建之后，长度可以原地改变吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · List.subList 区间视图",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/List.html",
+    "concept": "列表视图与修改",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "一个 ArrayList 的元素依次为 A、B、C、D。调用 list.subList(1, 3).clear() 后，原列表是什么？为什么？",
+    "hint": "先确定区间两端是否包含，再判断返回对象与原列表的关系。",
+    "points": [
+      {
+        "answer": "子区间从下标 1 开始，止于下标 3 之前，包含 B 和 C。",
+        "followUp": "subList 的两个下标分别是否参与结果？",
+        "mistake": "区间包含下标 3，所以 D 也被删除。",
+        "clarify": "subList 的结束下标采用了什么边界规则？"
+      },
+      {
+        "answer": "返回的是原列表的视图，清空后原列表只剩 A、D。",
+        "followUp": "对子列表执行结构修改时，原列表会看到什么变化？",
+        "mistake": "原列表仍然是 A、B、C、D。",
+        "clarify": "subList 返回的是独立副本，还是受原列表支持的视图？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · ArrayList 迭代器的删除行为",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html",
+    "concept": "遍历与结构修改",
+    "difficulty": "挑战",
+    "kind": "场景分析",
+    "prompt": "单线程用 ArrayList 的 Iterator 遍历时，需要删除刚读到的元素并继续遍历。为什么不建议直接调用 list.remove？应当怎样做？",
+    "hint": "从迭代器创建后的结构变化以及迭代器自身提供的操作思考。",
+    "points": [
+      {
+        "answer": "绕开迭代器直接改变列表结构，可能在之后的迭代操作触发 ConcurrentModificationException，单线程也可能遇到。",
+        "followUp": "只有多线程才可能观察到迭代器的结构修改异常吗？",
+        "mistake": "只要只有一个线程，遍历时通过列表删除就绝对安全。",
+        "clarify": "这个异常检测的是线程数量，还是迭代期间的结构变化？"
+      },
+      {
+        "answer": "在 next 成功后对当前元素调用该迭代器的 remove，每次 next 至多对应一次删除。",
+        "followUp": "如果通过迭代器完成删除，应该在哪一次操作之后调用什么方法？",
+        "mistake": "可以对同一个 next 结果连续调用两次 iterator.remove。",
+        "clarify": "第二次删除时，迭代器还有未删除的当前元素吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · ArrayList 的快速失败语义",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html",
+    "concept": "遍历与结构修改",
+    "difficulty": "挑战",
+    "kind": "原理解释",
+    "prompt": "一段 ArrayList 遍历代码没有出现 ConcurrentModificationException，能否据此证明没有发生结构修改？把捕获这个异常当作并发控制是否可靠？",
+    "hint": "考虑快速失败机制承诺的检测强度。",
+    "points": [
+      {
+        "answer": "不能证明。快速失败检测是尽力而为，并不承诺每次结构修改都必然抛出异常。",
+        "followUp": "如果没有异常，能保证所有外部修改都被检查到了吗？",
+        "mistake": "没抛异常就能证明迭代期间列表结构从未变化。",
+        "clarify": "快速失败的检测是否提供严格保证？"
+      },
+      {
+        "answer": "异常主要用于发现程序错误，共享可变列表应采用合适的同步方案或并发容器，不能依赖捕获该异常来保证正确性。",
+        "followUp": "如果多个线程共享这个列表并执行结构修改，你会采用什么方式保证访问正确？",
+        "mistake": "捕获异常后无条件继续即可保证并发读写正确。",
+        "clarify": "发现结构修改之后，之前读取的状态会自动恢复一致吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · 低使用率索引的取舍",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/optimization-indexes.html",
+    "concept": "索引维护成本",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "一张写多读少的表上有两个很少被使用的普通索引。你会怎样判断要不要保留？如果移除，可能带来哪些收益与风险？",
+    "hint": "结合实际查询路径和写入负担，不要只看索引数量。",
+    "points": [
+      {
+        "answer": "应核对完整业务周期内的查询、执行计划和低频关键请求，确认索引是否为这些请求提供有效查找路径。",
+        "followUp": "低频但很重要的报表查询会怎样影响你的决定？",
+        "mistake": "只要过去一分钟没有命中索引，就能认定永远不需要它。",
+        "clarify": "一分钟的数据能代表定时任务和月度查询吗？"
+      },
+      {
+        "answer": "移除冗余索引可以减少空间与写入维护开销，但依赖该索引的查询可能变慢，需要比较前后表现。",
+        "followUp": "索引移除后，表的更新与原先使用该索引的查询会分别受到什么影响？",
+        "mistake": "删除索引只会让查询更快，不会影响任何读取。",
+        "clarify": "如果一次查找原先依靠该索引定位行，移除后还有同样高效的路径吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · InnoDB 的二级索引与主键",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html",
+    "concept": "InnoDB 索引组织",
+    "difficulty": "进阶",
+    "kind": "原理解释",
+    "prompt": "InnoDB 表有主键 id 和普通二级索引 idx_email(email)。按 email 查找时，如果需要读取索引外的 address 字段，典型查找路径是怎样的？",
+    "hint": "注意二级索引的叶子记录里存了什么。",
+    "points": [
+      {
+        "answer": "先在 email 二级索引中查找匹配记录，取得对应主键 id。",
+        "followUp": "除 email 外，二级索引记录还提供哪个定位信息？",
+        "mistake": "二级索引只保存物理文件偏移量。",
+        "clarify": "InnoDB 用什么逻辑键从二级索引定位聚簇记录？"
+      },
+      {
+        "answer": "再利用主键检索聚簇索引中的行，读取 address，这一步通常称为回表。",
+        "followUp": "已知主键后，你还需要访问哪里才能读到 address？",
+        "mistake": "从 email 二级索引里就能直接读出整行的任何列。",
+        "clarify": "没有纳入这个二级索引的 address 存放在哪里？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · 聚簇索引与主键宽度",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-index-types.html",
+    "concept": "InnoDB 索引组织",
+    "difficulty": "挑战",
+    "kind": "场景分析",
+    "prompt": "某 InnoDB 表有多个普通二级索引。为什么把一个很长的主键换成较短的主键，可能同时改变多个二级索引的空间占用？",
+    "hint": "从每一条二级索引记录需要保留的定位信息入手。",
+    "points": [
+      {
+        "answer": "InnoDB 的二级索引记录会包含对应行的主键列，用于定位聚簇索引记录。",
+        "followUp": "每个二级索引除了自己的索引列，还要间接关联哪部分数据？",
+        "mistake": "所有普通索引与主键取值完全无关。",
+        "clarify": "从一个普通索引命中行后，存储引擎如何定位对应的聚簇记录？"
+      },
+      {
+        "answer": "主键变短时，每个二级索引中用于保存主键值的开销可能一起降低，行数和索引数越多，累计影响越明显。",
+        "followUp": "将这种结构放大到多行、多棵二级索引，主键宽度变化有什么累计影响？",
+        "mistake": "主键长度只影响主键索引，其他索引的记录宽度不受影响。",
+        "clarify": "若每一条二级索引记录都要保留主键，累计空间如何计算？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9110 §9.2.2 与 §9.3.4 · PUT 重试",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "concept": "HTTP 请求语义",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "客户端用 PUT 将指定资源的表示替换成给定文本，连接在读取响应时断开。重复发送相同请求为什么通常是允许的？服务器日志会只出现一次吗？",
+    "hint": "区分客户端要实现的效果与服务端的附带记录。",
+    "points": [
+      {
+        "answer": "PUT 具有幂等语义，相同请求即使重复执行，目标资源的预期效果仍与执行一次相同。",
+        "followUp": "若第一次已成功，第二次以相同表示替换后，资源的预期状态怎样？",
+        "mistake": "相同 PUT 绝不能重试，因为重试必然再次追加一份内容。",
+        "clarify": "请求在指定地址进行的是替换还是追加？"
+      },
+      {
+        "answer": "服务端可以为每次请求分别记录日志，幂等性不要求这些附带记录只产生一次。",
+        "followUp": "一次请求的审计日志和资源更新的预期效果是同一件事吗？",
+        "mistake": "幂等意味着网络和日志层也必须只有一次请求记录。",
+        "clarify": "日志数量是否属于客户端要求的资源更新结果？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9110 §15.3.2、§15.3.3 · HTTP 成功状态",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "concept": "HTTP 响应状态",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "提交导出任务返回 202 Accepted，创建一条预约记录返回 201 Created。两者分别说明服务器完成了什么？",
+    "hint": "考虑受理任务和创建资源完成的区别。",
+    "points": [
+      {
+        "answer": "202 表示服务器已接受处理请求，但尚未完成处理，不能由此断定导出已经成功。",
+        "followUp": "收到 202 时，可否直接展示“文件已导出成功”？",
+        "mistake": "202 就表示导出已经完成，文件一定可以下载。",
+        "clarify": "Accepted 保证的是受理请求还是完成处理？"
+      },
+      {
+        "answer": "201 表示请求已完成，结果是创建了一个或多个新资源。",
+        "followUp": "收到 201 时，你能判断请求是否已经产生新资源吗？",
+        "mistake": "201 表示请求只是排队，资源尚未创建。",
+        "clarify": "Created 对目标资源是否已经产生有何要求？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9110 §9.3.4 · PUT 与响应状态",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "concept": "HTTP 响应状态",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "使用 PUT 上传配置。如果此前没有目标表示且创建成功，应返回什么状态？如果已经存在，成功修改后又有哪些标准的成功状态？",
+    "hint": "比较创建新资源与替换已有表示这两条路径。",
+    "points": [
+      {
+        "answer": "没有当前表示且 PUT 成功创建表示，服务端应返回 201 Created。",
+        "followUp": "首次创建与普通更新在状态码上如何区分？",
+        "mistake": "创建成功时一律返回 204。",
+        "clarify": "服务端如何明确告知客户端本次 PUT 创建了新的表示？"
+      },
+      {
+        "answer": "已有表示被成功修改，服务端应发送 200 OK 或 204 No Content，后者不携带响应内容。",
+        "followUp": "已存在的表示被更新时，是否一定需要返回响应内容？",
+        "mistake": "已有资源被修改后也必须返回 201。",
+        "clarify": "这次操作有没有新建目标表示？两个成功状态对响应内容有什么区别？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · AtomicInteger 递增返回值",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html",
+    "concept": "共享计数",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "AtomicInteger n 初始为 5。无其他线程修改，依次执行 int a=n.getAndIncrement() 和 int b=n.incrementAndGet()，a、b 以及最终值分别是多少？",
+    "hint": "注意方法名里 get 和 increment 的顺序。",
+    "points": [
+      {
+        "answer": "第一次原子递增返回旧值，所以 a 为 5，计数器随后为 6。",
+        "followUp": "getAndIncrement 返回修改前还是修改后的值？",
+        "mistake": "a 等于 6，因为所有自增都返回新值。",
+        "clarify": "这个方法与 incrementAndGet 是同一个返回约定吗？"
+      },
+      {
+        "answer": "第二次原子递增返回更新后的值，因此 b 和最后的 n.get() 都为 7。",
+        "followUp": "第二个方法的返回值与最后一次读取的结果有何关系？",
+        "mistake": "第二次返回旧值 6，最终值仍为 6。",
+        "clarify": "第二次操作是否执行了递增？它使用的是哪一种返回语义？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · CountDownLatch 的等待条件",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CountDownLatch.html",
+    "concept": "并发任务协调",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "用 new CountDownLatch(3) 等待三个任务。已经调用两次 countDown() 后，主线程调用无超时的 await() 会怎样？第三次调用之后呢？假设线程没有被中断。",
+    "hint": "根据倒计数剩余值判断等待是否结束。",
+    "points": [
+      {
+        "answer": "计数仍为 1，主线程在 await 处等待，不能直接通过。",
+        "followUp": "调用两次 countDown 后还剩多少计数，满足放行条件了吗？",
+        "mistake": "两个任务完成就会自动释放所有等待线程。",
+        "clarify": "这里的等待条件是多数任务完成，还是计数达到特定值？"
+      },
+      {
+        "answer": "第三次 countDown 令计数归零，等待线程可以继续，后续 await 也会立即返回。",
+        "followUp": "到零以后再执行一次 await 是否会重新等待？",
+        "mistake": "第三次释放后计数会自动重置成 3。",
+        "clarify": "CountDownLatch 的计数到零后是否会自动开启下一轮？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · CountDownLatch 的超时和复用",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/CountDownLatch.html",
+    "concept": "并发任务协调",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "一个批处理使用 CountDownLatch.await(2, SECONDS)，在两秒内计数始终大于零，且线程没有中断。方法如何返回？下一批能重用同一个计数器吗？",
+    "hint": "超时和正常归零有不同的返回结果。",
+    "points": [
+      {
+        "answer": "在计数归零前等待时间耗尽，带超时的 await 返回 false，调用者需要处理尚未完成的任务。",
+        "followUp": "用什么返回值区分计数归零与等候超时？",
+        "mistake": "超时时 await 会返回 true，表示等待已经结束。",
+        "clarify": "返回值指等待动作结束，还是在时限内达到了放行条件？"
+      },
+      {
+        "answer": "CountDownLatch 不能重置到初始计数。下一批可创建新实例或按业务使用可循环的协调工具。",
+        "followUp": "如果每批都需要从相同数量重新倒数，你会怎样组织计数器？",
+        "mistake": "再次调用 await 就能恢复原始计数。",
+        "clarify": "await 是等待动作还是重设计数的操作？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · ThreadPoolExecutor 排队策略",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html",
+    "concept": "线程池任务调度",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "一个持续运行的 ThreadPoolExecutor 核心线程数为 2，最大为 4，任务队列容量为 2。依次提交 5 个长任务，期间没有任务完成。第 3 个和第 5 个任务会如何调度？",
+    "hint": "线程数达到核心数后，比较入队和扩容的先后顺序。",
+    "points": [
+      {
+        "answer": "前两个任务占用核心线程，第 3 个任务会先进入有空间的等待队列。",
+        "followUp": "达到核心线程数后，工作队列还有容量时优先做什么？",
+        "mistake": "第 3 个任务直接创建第三个工作线程，不考虑队列。",
+        "clarify": "在达到核心数但未到最大值时，执行器会先检查队列吗？"
+      },
+      {
+        "answer": "第 4 个任务使队列填满，第 5 个任务入队失败，此时线程数没有达到最大值，会尝试新建第 3 个工作线程执行它。",
+        "followUp": "队列用完但线程数尚未达到最大值时，能否再为新任务创建工作线程？",
+        "mistake": "队列一满就直接拒绝第 5 个任务。",
+        "clarify": "拒绝前还需要检查哪一个线程数上限？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · ThreadPoolExecutor 的饱和行为",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html",
+    "concept": "线程池任务调度",
+    "difficulty": "挑战",
+    "kind": "场景分析",
+    "prompt": "核心线程数 4、最大线程数 16 的线程池使用真正无界的等待队列。持续大量提交任务时，为什么线程数通常不会因队列积压而增加到 16？若改为有界队列且所有资源都占满，默认策略会怎样？",
+    "hint": "思考无法入队与达到最大线程数这两个条件。",
+    "points": [
+      {
+        "answer": "达到核心线程数后优先入队，无界队列不会因容量已满而拒绝入队，所以通常不会为积压任务扩展到最大线程数，任务可能持续堆积。",
+        "followUp": "队列一直能接受任务时，触发新增非核心工作线程的条件出现了吗？",
+        "mistake": "只要等待任务变多，线程池就一定直接扩到 16。",
+        "clarify": "此配置下，队列容量是否会阻止任务入队？"
+      },
+      {
+        "answer": "有界队列已满且线程达到上限后，默认 AbortPolicy 会拒绝新任务并抛出 RejectedExecutionException。",
+        "followUp": "达到最大线程数且已无法入队时，默认拒绝处理器会向提交者返回什么结果？",
+        "mistake": "默认拒绝策略会阻塞调用者直到有空位。",
+        "clarify": "默认的 AbortPolicy 对提交者是抛异常还是阻塞等待？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · 事务回滚规则",
+    "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html",
+    "concept": "声明式事务",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "Spring 声明式事务已生效，未自定义回滚规则。方法向外抛出 RuntimeException 与普通受检异常时，默认回滚行为有何区别？希望某个受检异常也触发回滚应怎样配置？",
+    "hint": "先判断异常类型，再考虑对特定类型的显式声明。",
+    "points": [
+      {
+        "answer": "默认配置下，未处理的 RuntimeException 或 Error 会触发回滚，普通受检异常默认不会仅因抛出而回滚。",
+        "followUp": "运行时异常与普通受检异常默认采用相同的回滚策略吗？",
+        "mistake": "只要方法抛出任何异常就一定回滚。",
+        "clarify": "当前有没有配置覆盖默认行为的回滚规则？"
+      },
+      {
+        "answer": "可以在 @Transactional 的 rollbackFor 中明确指定需要回滚的受检异常类型。",
+        "followUp": "要让某个受检异常触发回滚，可以使用注解的哪个属性？",
+        "mistake": "使用 noRollbackFor 指定希望回滚的异常类型。",
+        "clarify": "noRollbackFor 的含义是要求回滚，还是排除回滚？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · singleton 和 prototype",
+    "url": "https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html",
+    "concept": "Bean 作用域",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "向同一个 Spring 容器连续请求同一个 Bean 定义两次，singleton 和 prototype 默认分别会获得怎样的对象？请说明单例的范围。",
+    "hint": "考虑 Bean 定义、容器和获取次数之间的关系。",
+    "points": [
+      {
+        "answer": "singleton 在同一容器的同一 Bean 定义下复用同一个实例，其范围是每个容器、每个 Bean 定义。",
+        "followUp": "不同 Spring 容器中的同一个类会必然共享这一个实例吗？",
+        "mistake": "singleton 保证整个 JVM 中某个 Java 类只有一个实例。",
+        "clarify": "两个容器分别注册同一类的 Bean 时，默认由谁持有单例缓存？"
+      },
+      {
+        "answer": "prototype 每次向容器发起新的获取请求时都创建新的 Bean 实例。",
+        "followUp": "如果把定义改为 prototype，再分别调用两次 getBean 会怎样？",
+        "mistake": "prototype 是整个应用进程共享一个实例。",
+        "clarify": "prototype 在第二次独立向容器请求时会重新创建对象吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · 单例对原型对象的依赖",
+    "url": "https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html",
+    "concept": "Bean 作用域",
+    "difficulty": "挑战",
+    "kind": "场景分析",
+    "prompt": "一个 singleton 服务通过普通构造器注入 prototype 组件。此后每次调用该服务的方法，字段都会自动得到新组件吗？若每次确实需要新实例，如何调整？",
+    "hint": "区分创建服务对象时注入依赖与后续普通方法调用。",
+    "points": [
+      {
+        "answer": "不会。容器在实例化单例时解析依赖并注入当时创建的原型实例，以后访问同一字段仍然是它。",
+        "followUp": "容器什么时候为单例对象解析这条依赖？",
+        "mistake": "原型作用域意味着所有引用它的字段每次访问都自动切换到新实例。",
+        "clarify": "普通 Java 字段读取会重新调用 Spring 容器创建实例吗？"
+      },
+      {
+        "answer": "可以改用按需查找，例如每次通过 ObjectProvider.getObject 获取新的原型实例，或采用方法注入。",
+        "followUp": "怎样把每次调用对应的对象获取动作推迟到方法执行时？",
+        "mistake": "把持有依赖的字段改成 final 就可以每次自动刷新。",
+        "clarify": "字段修饰符是否会为每次方法调用增加一次新的容器查找？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · 构造器与可选依赖",
+    "url": "https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html",
+    "concept": "依赖注入",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "一个订单服务缺少仓储组件就不能工作，但缺少统计组件时可以不记录统计。你会为这两种依赖分别选择什么注入方式？请解释原因。",
+    "hint": "分别考虑必需依赖和可选依赖的初始化要求。",
+    "points": [
+      {
+        "answer": "必需的仓储适合通过构造器注入，创建对象时即要求提供依赖，也便于将字段设为 final。",
+        "followUp": "如果没有仓储，服务是否应该允许创建出一个不完整的对象？",
+        "mistake": "所有依赖都可以等到首次调用时再初始化，构造时无需考虑必需条件。",
+        "clarify": "构造结束后，订单服务的必需依赖应该处于什么状态？"
+      },
+      {
+        "answer": "可选统计组件可采用可选的 setter、配置方法或显式可选依赖，并为缺失情况提供默认行为。",
+        "followUp": "如果没有统计实现，也要保证服务可运行，你会怎样表达这种可选关系？",
+        "mistake": "所有 setter 注入都会被 Spring 自动当成可选依赖。",
+        "clarify": "普通 setter 与声明为必需的自动装配方法，对依赖缺失的处理相同吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · 构造器循环依赖",
+    "url": "https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html",
+    "concept": "依赖注入",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "在没有延迟代理的前提下，A 的构造器需要 B，B 的构造器又需要 A。为什么容器无法直接创建这两个 Bean？如何从设计上解除依赖？",
+    "hint": "尝试找出第一个能够独立完成构造的对象。",
+    "points": [
+      {
+        "answer": "双方在构造前都需要对方可用的实例，没有可先完成的构造路径，容器检测到循环时通常会报 BeanCurrentlyInCreationException 或相关创建异常。",
+        "followUp": "如果先创建 A，它的构造器参数从哪里获得？",
+        "mistake": "只要两个 Bean 都是单例，容器就一定能先取缓存中的对象。",
+        "clarify": "在第一个对象还没有完成构造之前，缓存中是否已有可注入的完整实例？"
+      },
+      {
+        "answer": "可把双方依赖的公共逻辑抽到第三个组件，或重新划分职责，消除一条反向依赖，使构造关系不再成环。",
+        "followUp": "如果希望保留构造器注入，可以怎么调整职责让依赖形成单向关系？",
+        "mistake": "只要把类名改成字母顺序靠前就能解决循环。",
+        "clarify": "改名能否改变两个构造器彼此需要对方的事实？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis 7 · TTL 的特殊返回值",
+    "url": "https://redis.io/docs/latest/commands/ttl/",
+    "concept": "键的过期时间",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "在 Redis 7 中，TTL a 返回 -1，TTL b 返回 -2。两个键分别是什么情况？",
+    "hint": "需要区分键不存在和没有设置过期时间。",
+    "points": [
+      {
+        "answer": "返回 -1 表示键 a 存在，但没有设置过期时间。",
+        "followUp": "如果键存在且没有设置过期时间，TTL 应如何表示？",
+        "mistake": "返回 -1 表示这个键已经不存在。",
+        "clarify": "Redis 7 中键消失和没有设置过期分别有什么独立的返回约定？"
+      },
+      {
+        "answer": "返回 -2 表示当前键 b 不存在，单凭这个值无法区分从未写入、已删除或已过期。",
+        "followUp": "另一个返回值能否说明键当前还存在？",
+        "mistake": "返回 -2 说明键现在存在并将在两秒后过期。",
+        "clarify": "正常剩余两秒时 TTL 返回值的符号是什么？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis 7 · SET 的 NX 与 EX",
+    "url": "https://redis.io/docs/latest/commands/set/",
+    "concept": "条件写入",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "针对一个尚不存在的 Redis 字符串键，连续执行 SET demo first NX EX 60 和 SET demo second NX EX 60，期间没有其他修改且尚未过期。最终值是什么？过期设置怎样？",
+    "hint": "注意 NX 的写入条件以及 EX 的时间单位。",
+    "points": [
+      {
+        "answer": "第一次设置成功。第二次执行时键已存在，NX 条件不满足，仍保存 first。",
+        "followUp": "两个命令对键是否已存在有什么要求？",
+        "mistake": "最终值为 second，因为 SET 总会覆盖现有值。",
+        "clarify": "带 NX 的 SET 和普通覆盖写分别在哪些条件下执行？"
+      },
+      {
+        "answer": "首次成功写入时设置了 60 秒有效期。第二次写入失败，原有倒计时不会被它重新设置。",
+        "followUp": "第二次条件写入失败后，之前的有效期会重新计算吗？",
+        "mistake": "第二次命令虽然失败，仍然会自动刷新键的过期时间。",
+        "clarify": "条件未满足时本次写入及其附带的过期选项会实际执行吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis 7 · SET 的 XX 与 KEEPTTL",
+    "url": "https://redis.io/docs/latest/commands/set/",
+    "concept": "条件写入",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "缓存配置只能更新已有的字符串键，并且已有键的失效时间不能改变。如何用一条 SET 命令完成？目标键不存在会怎样？",
+    "hint": "把“已存在才写”和“沿用过期时间”拆成两个选项。",
+    "points": [
+      {
+        "answer": "使用 SET key value XX KEEPTTL，XX 限定只更新已经存在的键，KEEPTTL 保留原来的生存时间。",
+        "followUp": "怎样将“已存在”的限制和过期时间要求放在同一次 SET 中？",
+        "mistake": "用 NX 配合 KEEPTTL 就能更新已有键。",
+        "clarify": "NX 和 XX 分别检查键的哪种存在状态？"
+      },
+      {
+        "answer": "键不存在时，XX 条件不满足，写入不会执行，普通返回模式下得到空回复，键也不会新建。",
+        "followUp": "当目标键在执行前已经过期并消失，这条命令还会产生新键吗？",
+        "mistake": "键不存在时 XX 会自动创建键并设置为永久。",
+        "clarify": "如果允许自动创建，还符合“只能更新已有键”的要求吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis 7 · RPUSH 的追加顺序",
+    "url": "https://redis.io/docs/latest/commands/rpush/",
+    "concept": "列表操作",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "某 Redis 列表键尚不存在，执行 RPUSH tasks A B C。列表从头到尾的内容是什么，命令返回什么？",
+    "hint": "观察命令追加的方向和返回值的含义。",
+    "points": [
+      {
+        "answer": "会先创建列表，再依参数顺序依次向尾部追加，因此从头到尾为 A、B、C。",
+        "followUp": "一次传入三个元素时，追加顺序与参数顺序有什么关系？",
+        "mistake": "由于追加发生在尾部，最终顺序必然变成 C、B、A。",
+        "clarify": "向尾部依次追加 A 和 B 后，哪一个元素离头部更近？"
+      },
+      {
+        "answer": "RPUSH 返回操作后的列表长度，此时为整数 3。",
+        "followUp": "如果原先已有两个元素，再追加三个元素，返回值反映哪一个数量？",
+        "mistake": "命令的返回值是最后写入的元素 C。",
+        "clarify": "RPUSH 的返回类型表示元素内容还是一个计数？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis 7 · LRANGE 的闭区间与负下标",
+    "url": "https://redis.io/docs/latest/commands/lrange/",
+    "concept": "列表操作",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "Redis 列表从头到尾为 A、B、C、D。LRANGE items 1 2 和 LRANGE items -2 -1 分别返回哪些元素？",
+    "hint": "同时注意下标从何处计数以及结束位置是否包含。",
+    "points": [
+      {
+        "answer": "正下标从 0 开始，结束下标也包含在内，第一条命令返回 B、C。",
+        "followUp": "LRANGE 的终止下标与 Java subList 的处理有什么不同？",
+        "mistake": "结束下标 2 不包含在范围里，所以只返回 B。",
+        "clarify": "LRANGE 对 stop 参数使用闭区间还是开区间？"
+      },
+      {
+        "answer": "负下标从尾部计数，-1 是最后一个元素，-2 是倒数第二个，第二条返回 C、D。",
+        "followUp": "从队尾看，-1 和 -2 分别是哪一个元素？",
+        "mistake": "负下标会使返回结果顺序反转为 D、C。",
+        "clarify": "负数只改变位置的定位方式，还是同时要求倒序输出？"
+      }
+    ]
+  }
+]

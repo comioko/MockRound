@@ -3,6 +3,7 @@ package cn.mockround.bank;
 import cn.mockround.common.Json;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import java.util.*;
 import static cn.mockround.bank.Bank.*;
 
 @Component
+@ConditionalOnProperty(name = "mockround.seed-examples", havingValue = "true", matchIfMissing = true)
 public class SeedBank implements ApplicationRunner {
     record Point(String answer, String mistake, String followUp, String clarify) {}
     record Example(long topicId, String title, String url, String concept, String difficulty, String kind,
@@ -33,10 +35,15 @@ public class SeedBank implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws IOException {
-        if (db.sql("SELECT COUNT(*) FROM seed_log WHERE name='core-01'").query(Integer.class).single() > 0) return;
-        String data = new ClassPathResource("questions.json").getContentAsString(StandardCharsets.UTF_8);
+        load("core-01", "questions.json");
+        load("core-02", "questions-extension.json");
+    }
+
+    private void load(String batch, String resource) throws IOException {
+        if (db.sql("SELECT COUNT(*) FROM seed_log WHERE name=?").param(batch).query(Integer.class).single() > 0) return;
+        String data = new ClassPathResource(resource).getContentAsString(StandardCharsets.UTF_8);
         for (var example : json.list(data, Example.class)) insert(example);
-        db.sql("INSERT INTO seed_log(name) VALUES('core-01')").update();
+        db.sql("INSERT INTO seed_log(name) VALUES(?)").param(batch).update();
     }
 
     private void insert(Example e) {

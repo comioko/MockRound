@@ -33,6 +33,7 @@ mybatis-plus:
 knife4j:
   enable: true
 mockround:
+  seed-examples: ${MOCKROUND_SEED_EXAMPLES:true}
   jwt-secret: ${JWT_SECRET}
   initial-admin-password: ${ADMIN_PASSWORD}
   llm:
