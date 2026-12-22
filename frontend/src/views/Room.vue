@@ -17,6 +17,7 @@ import {
 } from '@lucide/vue'
 import { api, notifyError } from '../api'
 import GuidedFeedback from '../components/GuidedFeedback.vue'
+import MeetingRoom from '../meeting/MeetingRoom.vue'
 import { autoVoiceKey, interviewName, type Screen } from '../interviews'
 import { useAudio } from '../audio'
 import interviewer from '../assets/interviewer.svg?raw'
@@ -41,7 +42,8 @@ const wasVoice = ref(false)
 const busy = ref(false)
 const history = ref(false)
 const endDialog = ref<HTMLDialogElement>()
-const { phase, problem, seconds, level, speak, stop, record, finish } = useAudio()
+const audio = useAudio()
+const { phase, problem, seconds, level, speak, stop, record, finish } = audio
 const playing = computed(() => ['speaking', 'loading'].includes(phase.value))
 const finished = computed(() => screen.value?.session.stage === 'FINISHED')
 const waiting = computed(() => busy.value || screen.value?.session.stage === 'GRADING')
@@ -110,6 +112,13 @@ function update(next: Screen) {
     if (!showHint.value) sessionStorage.removeItem(hintMarker)
   }
   clearTimeout(timer)
+  if (!next.session.guided && finished.value) {
+    stop()
+    answer.value = ''
+    sessionStorage.removeItem(marker)
+    void router.replace('/reports/' + id)
+    return
+  }
   if (next.session.stage === 'GRADING') {
     if (!next.recoverable) timer = window.setTimeout(() => void sync().catch(notifyError), 2400)
     return
@@ -133,7 +142,7 @@ async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER' | 'NEXT' | 'RE
     const next = await api<Screen>('/interviews/' + id + '/answer', 'POST', {
       roundId: screen.value.roundId,
       action,
-      text: answer.value,
+      text: action === 'ANSWER' ? answer.value : '',
       usedHint: showHint.value,
       inputMode: wasVoice.value ? 'VOICE' : 'TEXT'
     })
@@ -176,7 +185,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="screen" class="room">
+  <template v-if="screen && !screen.session.guided">
+    <div v-if="finished" class="empty">
+      正在打开评估报告…
+      <RouterLink :to="'/reports/' + id" class="link">查看报告</RouterLink>
+    </div>
+    <MeetingRoom
+      v-else
+      :screen="screen"
+      :audio="audio"
+      :voice="voice"
+      :busy="busy"
+      :lost="lost"
+      :was-voice="wasVoice"
+      v-model:answer="answer"
+      v-model:typed="typed"
+      @listen="listen"
+      @toggle-voice="toggleVoice"
+      @send="send"
+      @sync="sync"
+      @leave="leave"
+    />
+  </template>
+  <div v-else-if="screen" class="room">
     <header class="room-bar">
       <div class="logo">
         <img src="/mark.svg" alt="" />

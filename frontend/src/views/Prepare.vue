@@ -196,7 +196,7 @@ async function testMic() {
             {{
               guided
                 ? '直接开始练题。可以请求提示，每题追问结束后查看反馈并重答。'
-                : '从自我介绍开始。面试中不显示提示，结束后统一查看报告。'
+                : '进入视频面试室，从自我介绍开始。面试中不显示提示，结束后自动打开评估报告。'
             }}
           </p>
           <template v-else>
@@ -205,7 +205,7 @@ async function testMic() {
             </div>
             <p class="small muted">
               {{
-                guided ? '先按提纲组织表达。' : '直接回答，不展示提纲。'
+                guided ? '先按提纲组织表达。' : '进入视频面试室直接回答，不展示提纲。'
               }}面试官根据你的回答决定是否追问，结束后单独点评。
             </p>
           </template>
@@ -348,6 +348,9 @@ async function testMic() {
           </button>
           <button @click="voice = false" :class="{ active: !voice }">纯文字</button>
         </div>
+        <small v-if="!guided" class="muted">
+          摄像头默认关闭，可在面试中开启本机预览。画面不会录制或上传。
+        </small>
         <template v-if="voice">
           <button
             class="secondary"

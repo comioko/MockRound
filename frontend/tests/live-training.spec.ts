@@ -9,8 +9,7 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 const link = (p: Page, name: string | RegExp) => p.getByRole('link', { name })
 
 async function openGradedReport(page: Page) {
-  await live(link(page, '查看面试报告')).toBeVisible()
-  await link(page, '查看面试报告').click()
+  await live(page).toHaveURL(/\/reports\/\d+$/)
   await expect(page.locator('.history-item')).toBeVisible()
   if (await button(page, '重新评价').isVisible()) {
     await button(page, '重新评价').click()
@@ -51,17 +50,17 @@ test('根据虚构岗位识别已发布考点和缺口，组卷后顺序与确�
   await capture(page, '03-岗位匹配')
   await button(page, '开始文字面试').click()
   for (let n = 0; n < 4; n++) {
-    await expect(page.getByText('主问题 ' + n + ' / 3')).toBeVisible()
+    await expect(page.locator('.call-progress')).toHaveText(n ? '主问题 ' + n + ' / 3' : '自我介绍')
     await button(page, '跳过本轮').click()
   }
-  await link(page, '查看面试报告').click()
+  await expect(page).toHaveURL(/\/reports\/\d+$/)
   await expect(page.locator('.history-item')).toContainText(['声明式事务', '联合索引', '键的过期时间'])
 })
 
 test('初答 2 分，追加两个越界条件后得到 4 分，优先推荐同考点的变式题', async ({ page }) => {
   await boundaryQuestion(page, 1, false)
   await submit(page, '输入 1 天应当通过。输入 30 天应当通过。')
-  await live(page.getByText('软件测试 · 追问 1')).toBeVisible()
+  await live(page.locator('.call-progress')).toHaveText('主问题 1 / 1 · 追问 1')
   await live(page.locator('#answer')).toBeVisible()
   await capture(page, '04-技术追问')
   await submit(page, '输入 0 天应当被拒绝。输入 31 天应当被拒绝。')
