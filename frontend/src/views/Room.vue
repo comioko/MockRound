@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
   CircleStop,
@@ -23,6 +23,8 @@ import interviewer from '../assets/interviewer.svg?raw'
 const router = useRouter()
 const id = Number(useRoute().params.id)
 const screen = ref<Screen>()
+const lost = ref(false)
+const marker = 'mockround.unsent.' + id
 const answer = ref('')
 const voice = ref(sessionStorage.getItem(autoVoiceKey) !== 'off')
 const typed = ref(!voice.value)
@@ -61,12 +63,31 @@ const labels = {
 const caption = computed(() => (finished.value ? '本场已完成' : labels[state.value]))
 let timer: number | undefined
 let disposed = false
+const unconfirmed = computed(
+  () => !!answer.value.trim() || phase.value === 'recording' || phase.value === 'transcribing'
+)
+watch(unconfirmed, (pending) => {
+  if (pending && screen.value) sessionStorage.setItem(marker, screen.value.roundId)
+  else sessionStorage.removeItem(marker)
+})
+function alertBeforeExit(event: BeforeUnloadEvent) {
+  if (unconfirmed.value) {
+    event.preventDefault()
+    event.returnValue = true
+  }
+}
+onBeforeRouteLeave(
+  (to) =>
+    to.path === '/login' || !unconfirmed.value || window.confirm('尚未提交的内容会丢失，确认离开本轮面试吗？')
+)
 async function sync() {
   const next = await api<Screen>('/interviews/' + id)
   if (disposed) return
   update(next)
 }
 function update(next: Screen) {
+  lost.value = !screen.value && sessionStorage.getItem(marker) === next.roundId
+  if (!screen.value) sessionStorage.removeItem(marker)
   const changed = next.roundId !== screen.value?.roundId
   screen.value = next
   clearTimeout(timer)
@@ -84,6 +105,8 @@ function update(next: Screen) {
 }
 async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER') {
   if (!screen.value || busy.value) return
+  if (action === 'SKIP' && unconfirmed.value && !window.confirm('尚有未提交的回答，确定跳过这一轮吗？'))
+    return
   stop()
   busy.value = true
   try {
@@ -108,6 +131,7 @@ async function listen() {
     }
     return
   }
+  lost.value = false
   await record(() => void listen())
 }
 function toggleVoice() {
@@ -117,11 +141,14 @@ function toggleVoice() {
   typed.value = !voice.value || !!answer.value
 }
 function leave() {
-  stop()
   void router.push('/reports')
 }
-onMounted(sync)
+onMounted(() => {
+  window.addEventListener('beforeunload', alertBeforeExit)
+  return sync()
+})
 onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', alertBeforeExit)
   disposed = true
   clearTimeout(timer)
 })
@@ -186,6 +213,7 @@ onBeforeUnmount(() => {
       <h2 aria-live="polite" class="room-question">
         {{ waiting ? '回答已提交，正在分析本轮内容…' : screen.prompt }}
       </h2>
+      <p v-if="lost" class="warning small">上次中断时这轮尚未提交，录音和草稿没有保存，请重新作答。</p>
       <div v-if="problem" class="warning small" role="alert">{{ problem }}</div>
       <div v-if="finished" class="answer-controls">
         <RouterLink :to="'/reports/' + id" class="primary">

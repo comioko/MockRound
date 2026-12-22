@@ -75,7 +75,7 @@ public class AuthController {
         String key = "login:" + request.getRemoteAddr() + ":" + body.username().toLowerCase(Locale.ROOT);
         limit(key, 10);
         Account a = accounts.byUsername(body.username());
-        if (a == null || !passwords.matches(body.password(), a.passwordHash))
+        if (a == null || body.password().getBytes(StandardCharsets.UTF_8).length > 72 || !passwords.matches(body.password(), a.passwordHash))
             throw new ApiException(HttpStatus.UNAUTHORIZED, "账号或密码错误");
         if (!a.enabled) throw new ApiException(HttpStatus.FORBIDDEN, "账号已停用，请联系管理员");
         redis.delete("mr:limit:" + key);

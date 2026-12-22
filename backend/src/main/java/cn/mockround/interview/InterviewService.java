@@ -180,6 +180,9 @@ public class InterviewService {
         Next follow = null;
         if (slot.answers().size() <= s.followLimit()) {
             follow = GradingService.next(q,grade,asked);
+            if (follow!=null && follow.trigger().isBlank()) {
+                follow = new Next(follow.index(),follow.question(),slot.turns().getLast().answer());
+            }
             if (grade==null && q.invalidItems().isEmpty() && bank.sources(q).stream().noneMatch(Source::withdrawn)) {
                 // With no reliable model judgment use a reviewed clarification, without inventing a score.
                 for (int i = 0; i<q.body().items().size(); i++) {
@@ -264,7 +267,7 @@ public class InterviewService {
             for (var card : store.list(user)) {
                 var s = store.get(user,card.id(),true);
                 if (s.background().project().isBlank()) continue;
-                if (s.processing()) throw ApiException.conflict("面试正在处理回答，请稍后清理快照");
+                if (s.processing() && !expired(s)) throw ApiException.conflict("面试正在处理回答，请稍后清理快照");
                 store.save(s,s.stage().equals("PROJECT") ? "QUESTION" : s.stage(),s.positionNo(),s.plan(),
                         new Background("",null,"",null));
             }

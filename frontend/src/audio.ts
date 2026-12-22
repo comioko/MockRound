@@ -52,6 +52,8 @@ export function useAudio() {
   let request: AbortController | undefined
   let generation = 0
   let hasSignal = false
+  // Only cache the most recent interviewer utterance for replay in this component.
+  let lastSpeech: { text: string; blob: Blob } | undefined
 
   function release() {
     if (timer) window.clearInterval(timer)
@@ -89,9 +91,15 @@ export function useAudio() {
     problem.value = ''
     phase.value = 'loading'
     request = new AbortController()
+    const controller = request
+    const timeout = window.setTimeout(() => controller.abort(), 10000)
     try {
-      const data = await api<Blob>('/speech/speak', 'POST', { text }, request.signal)
+      const data =
+        lastSpeech?.text === text
+          ? lastSpeech.blob
+          : await api<Blob>('/speech/speak', 'POST', { text }, controller.signal)
       if (generation !== current) return
+      lastSpeech = { text, blob: data }
       address = URL.createObjectURL(data)
       player = new Audio(address)
       player.onended = stop
@@ -104,8 +112,14 @@ export function useAudio() {
       if (generation === current) phase.value = 'speaking'
     } catch (e) {
       if (generation !== current) return
-      problem.value = e instanceof RequestError ? e.message : '浏览器未自动播放，点击重听或直接作答'
+      problem.value = controller.signal.aborted
+        ? '播报等待时间较长，请重听或直接作答'
+        : e instanceof RequestError
+          ? e.message
+          : '浏览器未自动播放，点击重听或直接作答'
       stop()
+    } finally {
+      window.clearTimeout(timeout)
     }
   }
   async function record(onLimit: () => void, max = 180) {
