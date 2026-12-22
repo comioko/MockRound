@@ -1,0 +1,362 @@
+[
+  {
+    "topicId": 1,
+    "title": "Java 21 · HashMap.put 与相等键",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html#put(K,V)",
+    "concept": "HashMap 的键与相等性",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "将两个内容相同、分别 new 出来的字符串作为键，先后放入一个空 HashMap，最终有几个映射？为什么？",
+    "hint": "想一想字符串的 equals 比较什么，以及再次 put 对已有键的影响。",
+    "points": [
+      {
+        "answer": "最终只有一个映射，第二次写入的值覆盖第一次的值。",
+        "mistake": "两个不同对象会留下两条映射。",
+        "followUp": "相同键第二次写入后，第一次的值还保留吗？",
+        "clarify": "如果两个键由同一个字符串对象提供，结论会改变吗？"
+      },
+      {
+        "answer": "内容相同的 String 通过 equals 判等，且哈希码一致，因此被视为同一个键。",
+        "mistake": "只要哈希码相同，HashMap 一定会把它们当作同一个键。",
+        "followUp": "即便两个对象的引用不同，HashMap 为什么仍认为它们是同一个键？",
+        "clarify": "哈希值相等是否足以证明两个键相等？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · HashMap 的空键",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html",
+    "concept": "HashMap 的键与相等性",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "HashMap 允许使用 null 作为键吗？连续两次以 null 为键写入不同的值会怎样？",
+    "hint": "区分键的唯一性和允许值为空这两个概念。",
+    "points": [
+      {
+        "answer": "HashMap 允许 null 作为键。",
+        "mistake": "HashMap 完全不允许 null 键。",
+        "followUp": "这里具体使用的是 HashMap，它对空键有什么限制？",
+        "clarify": "你说的是 HashMap 还是 ConcurrentHashMap 的限制？"
+      },
+      {
+        "answer": "最多只有一个 null 键，第二次写入会替换它原先关联的值。",
+        "mistake": "同一个 null 键可以保留两条独立映射。",
+        "followUp": "第二次 put 之后，读这个键会得到哪个值？",
+        "clarify": "同一个键的两次 put 会同时对应两个值吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 1,
+    "title": "Java 21 · Map.get 与 containsKey",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Map.html#get(java.lang.Object)",
+    "concept": "Map 查询语义",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "执行 map.get(\"id\") 得到 null，能否断定 HashMap 中不存在这个键？如何区分？",
+    "hint": "考虑显式写入 null 值的情况。",
+    "points": [
+      {
+        "answer": "不能断定，键不存在或键映射到 null 都会使 get 返回 null。",
+        "mistake": "只要 get 返回 null 就必然没有键。",
+        "followUp": "如果键存在而值恰好为空，get 会返回什么？",
+        "clarify": "先写入一个 null 值后再 get，会推翻你的判断吗？"
+      },
+      {
+        "answer": "使用 containsKey(\"id\") 检查映射是否存在。",
+        "mistake": "检查 containsValue(null) 就能确定 id 这个键是否存在。",
+        "followUp": "哪个方法可以直接判断键是否存在？",
+        "clarify": "如果其他键也对应 null，能用值判断这个键吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · ORDER BY 优化",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/order-by-optimization.html",
+    "concept": "联合索引",
+    "difficulty": "进阶",
+    "kind": "SQL 阅读",
+    "prompt": "查询 SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 10，为什么可考虑 (user_id, created_at) 联合索引？",
+    "hint": "分别考虑等值筛选和按时间取最近记录。",
+    "points": [
+      {
+        "answer": "先用索引首列 user_id 的等值条件定位该用户的记录范围。",
+        "mistake": "将时间放在第一列总是能直接定位该用户的所有订单。",
+        "followUp": "联合索引中的哪一列负责先缩小扫描范围？",
+        "clarify": "如果只按时间排序，同一用户的订单必然连续吗？"
+      },
+      {
+        "answer": "同一用户的索引记录按时间有序，可按匹配的方向扫描并尽早取满 10 条，有机会减少额外排序。",
+        "mistake": "使用联合索引一定需要先把该用户全部记录取出再排序。",
+        "followUp": "定位用户之后，索引顺序怎样帮助我们只取最近十笔？",
+        "clarify": "若索引内时间已经有序，必须再次排序吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · 多列索引",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/multiple-column-indexes.html",
+    "concept": "联合索引",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "有一个普通 B 树联合索引 (a, b, c)。按 a、b 等值查询与仅按 b 查询，利用索引定位有什么区别？",
+    "hint": "从索引的排列顺序解释最左前缀。",
+    "points": [
+      {
+        "answer": "按 a 和 b 等值查询满足最左前缀，可以利用索引直接缩小查找范围。",
+        "mistake": "必须提供全部三列才能利用这个联合索引定位。",
+        "followUp": "查询条件中只包含前两列会构成怎样的前缀？",
+        "clarify": "联合索引是否要求用齐所有列才有效？"
+      },
+      {
+        "answer": "单独按 b 不构成最左前缀，通常不能直接按此前缀定位，但不能排除全索引扫描或跳跃扫描。",
+        "mistake": "仅给 b 也能像给 a 一样直接按首列定位。",
+        "followUp": "如果 a 没有限定，相同 b 是否必然相邻？",
+        "clarify": "在 a 取值很多的情况下，如何保证同一 b 的记录放在一起？"
+      }
+    ]
+  },
+  {
+    "topicId": 2,
+    "title": "MySQL 8.4 · 索引的使用与代价",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/optimization-indexes.html",
+    "concept": "索引维护成本",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "一张写入频繁的订单表，要不要给每个字段都加索引？请从查询和写入两方面解释。",
+    "hint": "思考查询频率与维护额外数据结构的代价。",
+    "points": [
+      {
+        "answer": "应结合实际查询的过滤、连接和排序需要选择索引，低收益索引无需一概建立。",
+        "mistake": "每个字段都建索引一定能使所有查询更快。",
+        "followUp": "哪些字段值得优先建立索引？",
+        "clarify": "一个从来不用于过滤或排序的列也一定值得建索引吗？"
+      },
+      {
+        "answer": "额外索引会占用存储空间，插入、删除和相关字段更新还需维护索引。",
+        "mistake": "增加普通索引对写入没有额外成本。",
+        "followUp": "插入一行时，除表记录外还需要维护什么？",
+        "clarify": "如果写入只更新表记录，已有索引如何检索到新行？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9293 §3.5 · 连接建立",
+    "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.5",
+    "concept": "TCP 连接建立",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "TCP 正常三次握手中，客户端最后发出的 ACK 确认了什么？服务端收到后会怎样？",
+    "hint": "注意服务端 SYN 是否占用一个序列号。",
+    "points": [
+      {
+        "answer": "最后的 ACK 确认服务端的 SYN，确认号是服务端初始序列号加一。",
+        "mistake": "最后一次确认的确认号等于客户端自己的初始序列号。",
+        "followUp": "如果服务端 SYN 的序列号是 y，最后的确认号是多少？",
+        "clarify": "客户端最后一次 ACK 在确认哪一端的序列号？"
+      },
+      {
+        "answer": "服务端收到有效确认后，从 SYN-RECEIVED 进入 ESTABLISHED。",
+        "mistake": "服务端收到最后一次确认后才进入 LISTEN。",
+        "followUp": "服务端此时会进入哪个连接状态？",
+        "clarify": "服务端收到有效 ACK 后还在等待什么？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9293 §3.5 · SYN 序列号",
+    "url": "https://www.rfc-editor.org/rfc/rfc9293.html#section-3.5",
+    "concept": "TCP 连接建立",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "客户端以初始序列号 100 发送不带数据的 SYN，服务端初始序列号为 800。服务端正常回应报文的标志、序列号和确认号是什么？",
+    "hint": "分别看发送方向上的序列号和对端期待的下一个序列号。",
+    "points": [
+      {
+        "answer": "服务端回应的报文同时设置 SYN 和 ACK 标志，其序列号为 800。",
+        "mistake": "服务端只发一个 ACK 且不发送自己的 SYN。",
+        "followUp": "服务端怎样把自己的初始序列号同步给客户端？",
+        "clarify": "如果只有 ACK，另一端怎样得知服务端的初始序列号？"
+      },
+      {
+        "answer": "确认号是 101，因为客户端的 SYN 消耗一个序列号。",
+        "mistake": "SYN 没带应用数据，所以确认号仍为 100。",
+        "followUp": "服务端下一步期望客户端从哪个序列号开始？",
+        "clarify": "不携带数据的 SYN 在序列号空间中是否占位置？"
+      }
+    ]
+  },
+  {
+    "topicId": 3,
+    "title": "RFC 9110 §9.2.2 · 幂等性",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2",
+    "concept": "HTTP 请求语义",
+    "difficulty": "进阶",
+    "kind": "原理解释",
+    "prompt": "HTTP 的幂等性是什么意思？同一资源连续执行两次 DELETE，第一次成功、第二次返回 404，是否必然违反幂等性？",
+    "hint": "区分服务端的预期效果与响应状态码。",
+    "points": [
+      {
+        "answer": "同一请求重复执行多次，预期的服务端效果与执行一次相同，这就是幂等性。",
+        "mistake": "只要响应的字节不一致，就一定违反幂等性。",
+        "followUp": "幂等性关注响应内容，还是请求对资源产生的预期效果？",
+        "clarify": "响应头中的时间变化也意味着操作不幂等吗？"
+      },
+      {
+        "answer": "不必然违反，两次操作之后目标资源都不存在，响应状态码可以不同。",
+        "mistake": "第二次返回 404 就足以证明 DELETE 不幂等。",
+        "followUp": "两次 DELETE 之后资源的最终状态分别是什么？",
+        "clarify": "状态码不同是否意味着最终资源状态也不同？"
+      }
+    ]
+  },
+  {
+    "topicId": 4,
+    "title": "Java 21 · 原子计数器",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/atomic/AtomicInteger.html",
+    "concept": "共享计数",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "多个线程同时对一个 volatile int 执行 count++，为什么最终计数仍可能偏小？如何改进？",
+    "hint": "把一次自增拆分成读取、计算和写回。",
+    "points": [
+      {
+        "answer": "volatile 保证可见性但不让复合自增成为原子操作，线程可能读到相同旧值再覆盖写回，导致更新丢失。",
+        "mistake": "给计数器声明 volatile 就能使每次自增都是原子的。",
+        "followUp": "两个线程读到同一旧值时，各自写回的结果会怎样？",
+        "clarify": "可见性是否能把读取、加一和写回合并为不可分割的一步？"
+      },
+      {
+        "answer": "可以用 AtomicInteger.incrementAndGet 完成原子递增，或对共享计数操作使用同一把锁。",
+        "mistake": "自增后再读取一次计数器就可以恢复丢失的更新。",
+        "followUp": "你会用什么原子操作或同步方式改写计数器？",
+        "clarify": "已经覆盖的写入能靠重新读取自动恢复吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 5,
+    "title": "Spring Framework · 代理模式与事务",
+    "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html",
+    "concept": "声明式事务",
+    "difficulty": "挑战",
+    "kind": "场景分析",
+    "prompt": "没有外层事务时，一个 Spring Bean 的普通方法直接调用同类中带 @Transactional 的公开方法，默认代理模式下会新建事务吗？如何调整？",
+    "hint": "画出调用方、代理与目标对象之间的路径。",
+    "points": [
+      {
+        "answer": "默认代理模式下，同一对象内部调用绕过代理，事务拦截器没有机会为这次调用开启事务。",
+        "mistake": "只要方法有注解，无论从哪里调用都会自动新开事务。",
+        "followUp": "这次调用有没有经过 Spring 的代理对象？",
+        "clarify": "注解由谁读取，事务拦截器在哪一步执行？"
+      },
+      {
+        "answer": "可以将事务方法移到另一个 Spring Bean，通过注入的代理从外部调用，或显式使用编程式事务。",
+        "mistake": "把方法改为 public 就能保证同类直接调用经过代理。",
+        "followUp": "如何调整两个方法所在的 Bean，让调用经过事务代理？",
+        "clarify": "方法已经是公开的，这会改变对象内部的调用路径吗？"
+      }
+    ]
+  },
+  {
+    "topicId": 6,
+    "title": "Redis · EXPIRE 命令",
+    "url": "https://redis.io/docs/latest/commands/expire/",
+    "concept": "键的过期时间",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "为一个 Redis 字符串键设置过期时间后，执行普通 SET 覆盖这个键，之前的 TTL 会怎样？如何保留它？",
+    "hint": "关注覆盖键和值与原地修改数据的区别。",
+    "points": [
+      {
+        "answer": "不带额外参数的 SET 成功覆盖现有键时，原过期时间会被清除。",
+        "mistake": "普通 SET 总会自动继承旧值的过期时间。",
+        "followUp": "覆盖后直接查看这个键的 TTL，会看到剩余秒数吗？",
+        "clarify": "重新设置整个值是否等同于只修改其中一个字段？"
+      },
+      {
+        "answer": "在支持的 Redis 版本中使用 SET 的 KEEPTTL 参数可保留键原有的过期时间。",
+        "mistake": "使用 PERSIST 可以保留原来的过期时间。",
+        "followUp": "SET 的哪个选项允许保留旧的 TTL？",
+        "clarify": "PERSIST 是保留还是移除过期设置？"
+      }
+    ]
+  },
+  {
+    "topicId": 7,
+    "title": "MockRound 自编规格 · 设备借用天数",
+    "url": "",
+    "concept": "输入边界",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "借用接口只接受 1 至 30 的整数天数，含两端。请给出有效端点和相邻越界值，并说明各自应通过还是拒绝。",
+    "hint": "先确定两个端点是否有效，再向区间外各走一步。",
+    "points": [
+      {
+        "answer": "输入 1 天应当通过。",
+        "mistake": "输入 1 天应该被拒绝。",
+        "followUp": "最小允许借用多少天？这个值是否能通过？",
+        "clarify": "规格中的“含两端”对下界有什么含义？"
+      },
+      {
+        "answer": "输入 30 天应当通过。",
+        "mistake": "输入 30 天应拒绝。",
+        "followUp": "允许借用的最大天数是多少？",
+        "clarify": "上界本身是否在有效范围内？"
+      },
+      {
+        "answer": "输入 0 天应当被拒绝。",
+        "mistake": "借用 0 天也允许。",
+        "followUp": "比有效下界少一天的输入是什么？应该如何处理？",
+        "clarify": "这个数满足“至少 1 天”吗？"
+      },
+      {
+        "answer": "输入 31 天应当被拒绝。",
+        "mistake": "31 天仍能借用。",
+        "followUp": "若错误接受超过上界一天的请求，你会用哪个输入测出来？",
+        "clarify": "这个天数是否超过了最大允许值？"
+      }
+    ]
+  },
+  {
+    "topicId": 7,
+    "title": "MockRound 自编规格 · 分页条数",
+    "url": "",
+    "concept": "输入边界",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "列表接口每页条数要求 5 ≤ size < 50，且 size 为整数。请给出有效端点和相邻越界值，并说明各自预期。",
+    "hint": "注意两侧不等号是否都允许取等。",
+    "points": [
+      {
+        "answer": "5 可以通过。",
+        "mistake": "5 不能通过。",
+        "followUp": "最小合法值的预期结果是什么？",
+        "clarify": "左侧的不等号包含相等的情况吗？"
+      },
+      {
+        "answer": "49 可以通过。",
+        "mistake": "49 不允许。",
+        "followUp": "最大的合法整数是什么？",
+        "clarify": "满足小于 50 的最大整数是多少？"
+      },
+      {
+        "answer": "4 应被拒绝。",
+        "mistake": "4 应当通过。",
+        "followUp": "下界相邻的非法值如何验证？",
+        "clarify": "这个输入是否达到最小值？"
+      },
+      {
+        "answer": "50 应被拒绝。",
+        "mistake": "50 应该通过。",
+        "followUp": "想验证右侧是严格小于时，你会测试哪个值？",
+        "clarify": "规格允许等于右边界吗？"
+      }
+    ]
+  }
+]
