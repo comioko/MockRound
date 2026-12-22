@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowRight, ArrowUpRight, AudioLines, ChevronLeft, RefreshCw, ListPlus, ChevronDown } from '@lucide/vue'
+import {api, dateLabel, toast} from '../api'
+import {useApp} from '../store'
+import type {Report, Answer} from '../interviews'
+import type {Question} from '../types'
+import GradeView from '../components/GradeView.vue'
+import QuestionFeedback from '../components/QuestionFeedback.vue'
+
+const id = Number(useRoute().params.id)
+const app = useApp()
+const router = useRouter()
+const report = ref<Report>()
+const retrying = ref(-1)
+const active = ref(0)
+const entry = computed(()=>report.value?.entries[active.value])
+const intro = computed(()=>[report.value?.background.intro,report.value?.background.projectAnswer].filter((x):x is Answer=>!!x))
+const sums = computed(()=>report.value?.topics.reduce((x,t)=>({score:x.score+t.score,max:x.max+t.max}),{score:0,max:0}))
+const metric = computed(()=>sums.value?.max ? Math.round(sums.value.score/sums.value.max*100)+'%' : '暂无可评数据')
+const count = (outcome:string) => report.value?.entries.filter(x=>x.outcome===outcome).length||0
+const uncertain = computed(()=>report.value?.entries.reduce((total,e)=>total+(e.result?.items.filter(i=>i.status==='待核查').length||0),0))
+const panel = ref<HTMLDivElement>()
+
+function pick(i:number) {
+  active.value = i
+  if (window.innerWidth<851) panel.value?.scrollIntoView({behavior:'smooth'})
+}
+async function retry() {
+  const index = active.value
+  retrying.value = index
+  try { report.value=await api<Report>('/interviews/'+id+'/retry/'+index,'POST') }
+  finally {retrying.value=-1}
+}
+async function assign(start:boolean) {
+  const question=await api<Question>('/interviews/'+id+'/review/'+active.value,'POST')
+  await app.refresh()
+  if (start) await router.push('/practice/'+question.id)
+  else toast('已加入待复习 · '+question.concept)
+}
+onMounted(async()=>{report.value=await api<Report>('/interviews/'+id+'/report')})
+</script>
+<template>
+  <section v-if="report" class="page stack">
+    <RouterLink class="more" to="/reports"><ChevronLeft :size="17"/>全部面试</RouterLink>
+    <div class="between wrap">
+      <div class="stack-sm"><h1>{{report.session.direction}}面试报告</h1>
+        <p class="muted small">{{dateLabel(report.session.createdAt)}} · {{report.session.difficulty}}难度 · #{{id}}</p></div>
+      <RouterLink class="secondary" to="/interview"><AudioLines/>再来一场</RouterLink>
+    </div>
+    <div class="surface report-overview">
+      <div class="stack-sm">
+        <span class="muted">已评要点得分率</span>
+        <strong class="metric">{{metric}}</strong>
+        <span v-if="sums?.max" class="accent">{{sums.score}} / {{sums.max}} 分</span>
+        <p class="muted small">已答 {{report.session.answered}} / {{report.session.count}} 道主问题 · {{report.session.followUps}} 次追问</p>
+        <div class="wrap small muted"><span v-for="s in ['已跳过','未考查','待评价']" :key="s">{{s}} {{count(s)}}</span><span>待核查 {{uncertain}} 项</span></div>
+      </div>
+      <div class="stack-sm">
+        <button v-for="t in report.topics" :key="t.name" class="topic-score" @click="pick(report.entries.findIndex(e=>e.topic===t.name))">
+          <div class="between"><span>{{t.name}}</span><small class="muted">已评 {{t.assessed}} / {{t.applicable}} 项 · {{t.max?t.score+' / '+t.max+' 分':'暂无可评数据'}}</small></div>
+          <div class="bar"><div :style="{width:(t.max?t.score/t.max*100:0)+'%'}"></div></div>
+        </button>
+      </div>
+    </div>
+    <details class="surface" v-if="intro.length"><summary>自我介绍与项目问答 · 不计技术分</summary>
+      <div v-for="a in intro" :key="a.roundId" class="stack-sm"><h4>{{a.question}}</h4><pre class="notice">{{a.skipped?'已跳过':a.text}}</pre></div>
+    </details>
+    <div class="report-layout">
+      <aside class="surface stack-sm">
+        <h3>逐题回看</h3>
+        <button v-for="(e,i) in report.entries" :key="e.question.id" @click="pick(i)" class="history-item" :class="{active:active===i}">
+          <span class="between"><span>{{i+1}}. {{e.topic}}</span><span class="accent">{{e.result?.max?e.result.score+' / '+e.result.max:e.outcome}}</span></span>
+          <small class="muted">{{e.question.concept}}</small>
+        </button>
+      </aside>
+      <div class="stack" ref="panel">
+        <template v-if="entry">
+          <div class="surface stack">
+            <div class="meta-line wrap"><span class="tag">{{entry.outcome}}</span>{{entry.topic}} · {{entry.question.concept}} · v{{entry.question.revision}}</div>
+            <h3 class="prompt">{{entry.question.prompt}}</h3>
+            <p v-if="entry.correction" class="warning">题目更新说明 · {{entry.correction}}</p>
+            <div v-for="(a,n) in entry.answers" :key="a.roundId" class="stack-sm">
+              <h4 v-if="n" class="accent">追问 {{n}} · {{a.question}}</h4>
+              <span v-if="a.trigger && n" class="muted small">针对回答「{{a.trigger}}」</span>
+              <div class="notice stack-sm"><small class="muted">{{a.skipped?'已跳过':a.inputMode==='VOICE'?'语音转写 · 已确认':'文字作答'}}</small><pre v-if="!a.skipped">{{a.text}}</pre></div>
+            </div>
+            <p class="muted" v-if="entry.outcome==='未考查'">本场提前结束，这道题未进入得分统计。</p>
+            <div v-if="entry.outcome==='待评价'" class="stack-sm">
+              <p class="muted">回答已保存，尚未取得有效评分。此题暂不计入得分率。</p>
+              <button class="secondary" @click="retry" :disabled="retrying>=0"><RefreshCw/>{{retrying===active?'重新评价中…':'重新评价'}}</button>
+            </div>
+          </div>
+          <div v-if="entry.result" class="surface"><GradeView :result="entry.result"/></div>
+          <div class="surface stack">
+            <template v-if="entry.explanation"><h3>参考答案</h3><pre>{{entry.explanation.reference}}</pre></template>
+            <div class="wrap">
+              <button @click="assign(false)" class="secondary"><ListPlus/>加入待复习</button>
+              <button @click="assign(true)" class="primary">同考点再练 <ArrowRight/></button>
+            </div>
+            <QuestionFeedback :id="entry.question.id" :key="entry.question.id"/>
+          </div>
+        </template>
+      </div>
+    </div>
+  </section>
+  <div v-else class="empty">正在加载报告…<RouterLink to="/reports" class="link">返回全部面试</RouterLink></div>
+</template>

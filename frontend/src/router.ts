@@ -13,6 +13,11 @@ export const router = createRouter({
     {path:'/practice', component:Practice, meta:{title:'专项练习', public:true}},
     {path:"/practice/:id", component:() => import("./views/Solve.vue"), meta:{title:"练习答题"}},
     {path:"/review", component:() => import("./views/Review.vue"), meta:{title:"我的复习"}},
+    {path:"/interview", component:() => import("./views/Prepare.vue"), meta:{title:"面试准备"}},
+    {path:"/interview/:id", component:() => import("./views/Room.vue"), meta:{title:"模拟面试",fullscreen:true}},
+    {path:"/reports", component:() => import("./views/Reports.vue"), meta:{title:"面试记录"}},
+    {path:"/reports/:id", component:() => import("./views/Report.vue"), meta:{title:"面试报告"}},
+    {path:"/profile", component:() => import("./views/Profile.vue"), meta:{title:"个人设置"}},
     {path:'/:pathMatch(.*)*', redirect:'/'}
   ]
 })

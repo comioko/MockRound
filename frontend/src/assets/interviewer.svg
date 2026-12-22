@@ -63,16 +63,20 @@
 <path d="M221 163Q235 151 241 132L249 102L250 128C247 148 237 163 218 176Q208 185 201 184C196 184 190 180 187 177Q201 182 221 163Z" fill="#F5A188" opacity=".59"/>
 <ellipse cx="172" cy="137" rx="17" ry="12" fill="url(#mra-blush)"/><ellipse cx="232" cy="137" rx="18" ry="12" fill="url(#mra-blush)"/>
 <path d="M169 107Q179 100 190 106M212 105Q225 98 236 105" stroke="#403046" stroke-width="3.1" stroke-linecap="round"/>
+<g class="eyes">
 <path d="M169 118Q178 108 188 119C182 124 175 124 169 118ZM213 118Q224 107 235 117C228 124 219 124 213 118Z" fill="#FFFAF4"/>
 <ellipse cx="180" cy="118.1" rx="4.7" ry="5.4" fill="#453040"/><ellipse cx="224" cy="117.6" rx="4.7" ry="5.5" fill="#453040"/>
 <circle cx="180" cy="117.1" r="3.5" fill="#222341"/><circle cx="224" cy="116.6" r="3.5" fill="#222341"/>
 <circle cx="181.5" cy="116.2" r="1.4" fill="white"/><circle cx="225.6" cy="115.7" r="1.4" fill="white"/>
 <path d="M167 115L170 117C174 112 183 110 188 118M213 117C218 111 228 110 234 116L237 114" stroke="#34253A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M166 112L170 116M237 111L234 115" stroke="#382941" stroke-width="1.4" stroke-linecap="round"/>
+</g>
 <path d="M199 122C199 127 196 133 196 135Q197 138 202 138" fill="#F5A187" stroke="#E88B77" stroke-width="1.1" stroke-linecap="round"/>
+<g class="mouth">
 <path d="M187 148Q201 155 216 147Q210 161 200 160Q192 159 187 148" fill="#B9545A"/>
 <path d="M188 149Q201 154 215 148Q210 154 201 154Q194 154 188 149" fill="#FFFDF7"/>
 <path d="M196 158Q201 155 206 158Q201 161 196 158Z" fill="#F88987"/>
+</g>
 <path d="M196 165Q200 166 204 165" stroke="#EC9E88" stroke-width="1.1" stroke-linecap="round"/>
 <path d="M220 60C207 78 197 88 173 94Q183 89 186 83Q173 94 159 98C157 120 159 140 167 153C154 144 148 122 144 109C135 79 156 32 198 30C227 25 247 43 255 61Q265 78 258 121C243 103 228 86 220 60Z" fill="url(#mra-hair)"/>
 <path d="M218 45Q204 71 166 84C175 69 193 56 218 45ZM217 50Q207 71 178 82Q201 66 217 50" fill="#6675A8" opacity=".38"/>

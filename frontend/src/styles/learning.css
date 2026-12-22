@@ -17,3 +17,18 @@ details[open]>*+* { margin-top:10px }
   .question-row .link,.question-row .more { flex-shrink:0 }
   .score { font-size:19px }
 }
+label.row { flex-direction:row }
+.report-layout { display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.5fr);gap:20px;align-items:start }
+.report-card { display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:23px }
+.report-overview { display:grid;grid-template-columns:1fr 1.3fr;gap:30px;align-items:center }
+.metric { font-size:clamp(28px,3.6vw,48px);line-height:1.1;color:var(--accent) }
+.topic-score { display:grid;gap:7px;font-size:14px;padding:4px 0 }
+.topic-score:hover { color:var(--accent) }
+.file-control { position:relative;overflow:hidden;flex-direction:row;cursor:pointer }
+.file-control input { position:absolute;inset:0;opacity:0;cursor:pointer }
+.file-control:focus-within { outline:2px solid var(--accent) }
+@media(max-width:850px) {
+  .report-layout,.report-overview { grid-template-columns:minmax(0,1fr) }
+  .report-card .grow { flex-basis:100% }
+  .report-card .row { margin-left:auto }
+}
