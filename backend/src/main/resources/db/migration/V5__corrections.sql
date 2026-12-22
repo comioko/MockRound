@@ -1,0 +1,3 @@
+ALTER TABLE question ADD COLUMN corrected_at DATETIME(6);
+ALTER TABLE interview MODIFY finished_at DATETIME(6);
+ALTER TABLE practice_attempt MODIFY created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);

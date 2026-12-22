@@ -100,7 +100,7 @@ public class PracticeController {
 
     private Attempt render(Row row) {
         var q = bank.get(row.questionId());
-        var result = row.assessment() == null ? null : grading.display(q,json.read(row.assessment(), Grade.class), true);
+        var result = row.assessment() == null ? null : grading.display(q,json.read(row.assessment(), Grade.class), bank.beforeCorrection(q,row.createdAt()));
         return new Attempt(row.id(),q.summary(),row.answer(),row.mode(),row.usedHint(),row.selfRating(),
                 row.createdAt(),row.originInterview(),result,bank.explain(q));
     }

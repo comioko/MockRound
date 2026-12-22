@@ -1,0 +1,273 @@
+package cn.mockround.interview;
+
+import cn.mockround.ai.*;
+import cn.mockround.bank.*;
+import cn.mockround.bank.Bank.*;
+import cn.mockround.common.ApiException;
+import cn.mockround.practice.ProgressService;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.*;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static cn.mockround.ai.Evaluation.*;
+import static cn.mockround.interview.Interview.*;
+
+@Service
+public class InterviewService {
+    private final InterviewStore store;
+    private final BankService bank;
+    private final TransactionTemplate tx;
+    private final ModelClient ai;
+    private final GradingService grading;
+    private final ProgressService progress;
+    private final JdbcClient db;
+
+    public InterviewService(InterviewStore store, BankService bank, TransactionTemplate tx, ModelClient ai,
+                            GradingService grading, ProgressService progress, JdbcClient db) {
+        this.store = store;
+        this.bank = bank;
+        this.tx = tx;
+        this.ai = ai;
+        this.grading = grading;
+        this.progress = progress;
+        this.db = db;
+    }
+
+    public Screen start(long user, Start config) {
+        BankValidator.text(config.direction(),40,"求职方向");
+        if (config.count()<1 || config.count()>10 || config.followLimit()<0 || config.followLimit()>2)
+            throw ApiException.bad("主问题数应为 1 至 10，每题最多追问 2 次");
+        String project = Objects.toString(config.project(),"").strip();
+        if (project.length()>4000) throw ApiException.bad("项目经历最多 4000 字");
+        String projectPrompt = project.isBlank() ? "" : projectPrompt(project);
+        long id = Objects.requireNonNull(tx.execute(status -> {
+            var topics = bank.topics().stream()
+                    .filter(t -> t.supports(config.direction()))
+                    .filter(t -> config.topicIds()==null || config.topicIds().isEmpty() || config.topicIds().contains(t.id()))
+                    .collect(Collectors.toMap(Topic::id,Topic::name));
+            var pool = bank.catalog().stream().filter(q -> topics.containsKey(q.topicId()))
+                    .filter(q -> "综合".equals(config.difficulty()) || q.difficulty().equals(config.difficulty()))
+                    .collect(Collectors.toCollection(ArrayList::new));
+            if (pool.size() < config.count()) throw ApiException.bad("仅有 " + pool.size() + " 道可用题，请调整题量或范围");
+            Collections.shuffle(pool);
+            // Cover different topics before selecting another question from the same topic.
+            var selected = new LinkedHashSet<Summary>();
+            Set<Long> used = new HashSet<>();
+            for (Summary q : pool) if (used.add(q.topicId())) selected.add(q);
+            selected.addAll(pool);
+            var slots = selected.stream().limit(config.count())
+                    .map(q -> new Slot(q.id(),topics.get(q.topicId()),List.of(),null,null,false,false,false)).toList();
+            return store.create(user,config,slots,new Background(project,null,projectPrompt,null));
+        }));
+        return view(user,id);
+    }
+
+    record ProjectQuestion(String question) {}
+
+    private String projectPrompt(String text) {
+        if (ai.configured()) {
+            try {
+                var q = ai.request("项目提问","""
+                        仅根据已确认的项目经历，提出一道聚焦学生本人技术决策及理由的中文面试题，不涉及个人联系方式。
+                        不能复述简历，不虚构数字或经历。只返回 {"question":"不超过 120 字的一个问句？"}
+                        """,Map.of("project",text), ProjectQuestion.class,true).question();
+                if (q!=null && q.length()<=120 && q.endsWith("？")) return q;
+            } catch (ApiException ignored) { }
+        }
+        return "请结合你选定的项目，介绍一个由你负责的技术决策。你当时考虑过哪些方案，为什么这样选？";
+    }
+
+    public List<Card> history(long user) { return store.list(user).stream().map(this::card).toList(); }
+
+    private Card card(Session s) {
+        return new Card(s.id(),s.direction(),s.difficulty(),s.stage(),s.plan().size(),
+                (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count(),
+                s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum(),
+                !s.background().project().isBlank(),s.createdAt(),s.finishedAt());
+    }
+
+    public Screen view(long user,long id) {
+        Session s = store.get(user,id,false);
+        Slot slot = s.current();
+        String prompt = switch (s.stage()) {
+            case "INTRO" -> INTRO;
+            case "PROJECT" -> s.background().projectPrompt();
+            case "QUESTION" -> slot.follow()!=null ? slot.follow().question() : bank.get(slot.questionId()).prompt();
+            case "GRADING" -> "回答已保存，正在决定下一步…";
+            default -> END;
+        };
+        List<Answer> history = new ArrayList<>();
+        Stream.of(s.background().intro(),s.background().projectAnswer()).filter(Objects::nonNull).forEach(history::add);
+        for (Slot a : s.plan()) history.addAll(a.answers());
+        return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,slot.topic(),
+                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history);
+    }
+
+    private boolean expired(Session s) {
+        return s.processing() && s.updatedAt().plusSeconds(30).isBefore(LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
+    }
+
+    public Screen submit(long user,long id,Submit body) {
+        if (body.roundId()==null) throw ApiException.bad("缺少轮次编号");
+        // First transaction persists the confirmed transcript; the external call never holds a database lock.
+        Session work = tx.execute(status -> {
+            Session s = store.get(user,id,true);
+            if (s.finished() || !s.roundId().equals(body.roundId().toString())) return null;
+            if (s.processing()) {
+                if (expired(s)) saveGrade(s,null);
+                return null;
+            }
+            if ("END".equals(body.action())) {
+                store.save(s,"FINISHED",s.positionNo(),s.plan(),s.background());
+                return null;
+            }
+            boolean skip = "SKIP".equals(body.action());
+            if (!skip) {
+                if (!"ANSWER".equals(body.action()) || !List.of("VOICE","TEXT").contains(Objects.toString(body.inputMode(),"")))
+                    throw ApiException.bad("无效的作答操作");
+                BankValidator.text(body.text(),4000,"回答");
+            }
+            var slot = s.current();
+            var bg = s.background();
+            boolean intro = s.stage().equals("INTRO"), project = s.stage().equals("PROJECT");
+            var follow = slot.follow();
+            String prompt = intro ? INTRO : project ? bg.projectPrompt() :
+                    follow==null ? bank.get(slot.questionId()).prompt() : follow.question();
+            var answer = new Answer(s.roundId(),prompt,skip ? "" : body.text().strip(),skip ? "SKIP" : body.inputMode(),
+                    follow==null ? null : follow.index(),follow==null ? "" : follow.trigger(),skip);
+            if (intro || project) {
+                var updated = new Background(bg.project(),intro ? answer : bg.intro(),bg.projectPrompt(),
+                        project ? answer : bg.projectAnswer());
+                store.save(s,intro && !bg.project().isBlank() ? "PROJECT" : "QUESTION",s.positionNo(),s.plan(),updated);
+                return null;
+            }
+            var answers = new ArrayList<>(slot.answers());
+            answers.add(answer);
+            var updated = new Slot(slot.questionId(),slot.topic(),answers,null,slot.grade(),
+                    skip && slot.answers().isEmpty(),skip,skip ? slot.pending() : true);
+            if (skip) {
+                advance(s,updated);
+                return null;
+            }
+            store.save(s,"GRADING",s.positionNo(),replace(s,s.positionNo(),updated),bg);
+            return store.get(user,id,false);
+        });
+
+        if (work!=null) {
+            Grade grade = tryGrade(work.current(),true);
+            tx.executeWithoutResult(status -> {
+                Session current = store.get(user,id,true);
+                if (current.processing() && current.roundId().equals(work.roundId())) saveGrade(current,grade);
+            });
+        }
+        return view(user,id);
+    }
+
+    private Grade tryGrade(Slot slot, boolean live) {
+        try { return grading.evaluate(bank.get(slot.questionId()),slot.turns(),live,true); }
+        catch (ApiException unavailable) { return null; }
+    }
+
+    private void saveGrade(Session s, Grade grade) {
+        var slot = s.current();
+        Question q = bank.get(slot.questionId());
+        Set<Integer> asked = slot.answers().stream().map(Answer::target).filter(Objects::nonNull).collect(Collectors.toSet());
+        Next follow = null;
+        if (slot.answers().size() <= s.followLimit()) {
+            follow = GradingService.next(q,grade,asked);
+            if (grade==null && q.invalidItems().isEmpty() && bank.sources(q).stream().noneMatch(Source::withdrawn)) {
+                // With no reliable model judgment use a reviewed clarification, without inventing a score.
+                for (int i = 0; i<q.body().items().size(); i++) {
+                    if (asked.contains(i)) continue;
+                    Item it = q.body().items().get(i);
+                    if (slot.turns().stream().noneMatch(t -> t.answer().contains(it.point()))) {
+                        follow = new Next(i,it.followUp(),slot.turns().getLast().answer());
+                        break;
+                    }
+                }
+            }
+        }
+        var updated = new Slot(slot.questionId(),slot.topic(),slot.answers(),follow,grade,false,follow==null,grade==null);
+        if (follow!=null) store.save(s,"QUESTION",s.positionNo(),replace(s,s.positionNo(),updated),s.background());
+        else advance(s,updated);
+    }
+
+    private void advance(Session s, Slot updated) {
+        boolean last = s.positionNo()+1 == s.plan().size();
+        store.save(s,last ? "FINISHED" : "QUESTION",last ? s.positionNo() : s.positionNo()+1,
+                replace(s,s.positionNo(),updated),s.background());
+    }
+
+    private List<Slot> replace(Session s,int index,Slot value) {
+        var plan = new ArrayList<>(s.plan());
+        plan.set(index,value);
+        return plan;
+    }
+
+    public Report report(long user,long id) {
+        var s = store.get(user,id,false);
+        if (!s.finished()) throw ApiException.conflict("面试结束后才可查看报告");
+        List<Entry> entries = new ArrayList<>();
+        Map<String,TopicScore> scores = new LinkedHashMap<>();
+        for (Slot slot : s.plan()) {
+            var q = bank.get(slot.questionId());
+            String outcome = slot.skipped() ? "已跳过" : slot.answers().isEmpty() ? "未考查" :
+                    slot.pending() ? "待评价" : "已作答";
+            boolean old = bank.beforeCorrection(q,s.finishedAt());
+            var result = grading.display(q,slot.grade(),old);
+            String correction = "DISABLED".equals(q.state()) ? q.reviewNote() : "";
+            entries.add(new Entry(q.summary(),slot.topic(),slot.answers(),outcome,result,
+                    slot.answers().isEmpty() ? null : bank.explain(q), correction));
+            var prev = scores.getOrDefault(slot.topic(),new TopicScore(slot.topic(),0,0,0,0));
+            scores.put(slot.topic(),new TopicScore(slot.topic(),prev.score()+(result==null ? 0 : result.score()),
+                    prev.max()+(result==null ? 0 : result.max()),prev.assessed()+(result==null ? 0 : result.assessed()),
+                    prev.applicable()+(slot.turns().isEmpty() ? 0 : q.body().items().size())));
+        }
+        return new Report(card(s),s.background(),entries,List.copyOf(scores.values()));
+    }
+
+    public Report retry(long user,long id,int index) {
+        Session s = store.get(user,id,false);
+        if (!s.finished() || index<0 || index>=s.plan().size()) throw ApiException.bad("请选择已结束的面试题");
+        Slot slot = s.plan().get(index);
+        if (!slot.pending()) return report(user,id);
+        Grade grade = grading.evaluate(bank.get(slot.questionId()),slot.turns(),false,true);
+        tx.executeWithoutResult(status -> {
+            Session latest = store.get(user,id,true);
+            if (!latest.plan().get(index).pending()) return;
+            var replacement = new Slot(slot.questionId(),slot.topic(),slot.answers(),null,grade,false,true,false);
+            store.save(latest,"FINISHED",latest.positionNo(),replace(latest,index,replacement),latest.background());
+        });
+        return report(user,id);
+    }
+
+    public Summary assign(long user,long id,int index) {
+        var s = store.get(user,id,false);
+        if (!s.finished() || index<0 || index>=s.plan().size()) throw ApiException.bad("请选择报告中的有效题目");
+        var q = bank.get(s.plan().get(index).questionId());
+        var same = bank.catalog().stream().filter(t -> t.topicId()==q.topicId() && t.concept().equals(q.concept())).toList();
+        if (same.isEmpty()) throw ApiException.bad("该考点暂时没有可用题目");
+        var chosen = same.stream().filter(t -> !t.family().equals(q.family())).findFirst().orElse(same.getFirst());
+        progress.assign(user,chosen.family(),id);
+        return chosen;
+    }
+
+    public void removeProfile(long user, boolean clearSnapshots) {
+        tx.executeWithoutResult(status -> {
+            db.sql("DELETE FROM project_profile WHERE user_id=?").param(user).update();
+            if (!clearSnapshots) return;
+            for (var card : store.list(user)) {
+                var s = store.get(user,card.id(),true);
+                if (s.background().project().isBlank()) continue;
+                if (s.processing()) throw ApiException.conflict("面试正在处理回答，请稍后清理快照");
+                store.save(s,s.stage().equals("PROJECT") ? "QUESTION" : s.stage(),s.positionNo(),s.plan(),
+                        new Background("",null,"",null));
+            }
+        });
+    }
+}

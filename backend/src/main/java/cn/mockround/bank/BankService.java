@@ -97,7 +97,7 @@ public class BankService {
         db.sql("UPDATE material SET state='WITHDRAWN' WHERE id=?").param(id).update();
         db.sql("""
                 UPDATE question q JOIN question_material m ON q.id=m.question_id
-                   SET q.state='DISABLED',q.review_note='依据资料已撤回，请补充资料后重新审核'
+                   SET q.state='DISABLED',q.corrected_at=CURRENT_TIMESTAMP(6),q.review_note='依据资料已撤回，请补充资料后重新审核'
                  WHERE m.material_id=? AND q.state='PUBLISHED'
                 """).param(id).update();
     }
@@ -116,6 +116,12 @@ public class BankService {
     public Question get(long id) {
         return db.sql("SELECT * FROM question WHERE id=?").param(id).query(mapper)
                 .optional().orElseThrow(ApiException::missing);
+    }
+
+    public boolean beforeCorrection(Question q, java.time.LocalDateTime recordedAt) {
+        if (!"DISABLED".equals(q.state()) || recordedAt == null) return false;
+        return db.sql("SELECT COUNT(*) FROM question WHERE id=? AND corrected_at>?")
+                .params(q.id(),recordedAt).query(Integer.class).single()==1;
     }
 
     public Question published(long id) {
@@ -199,7 +205,7 @@ public class BankService {
             text(note, 500, "停用原因");
             if (invalid == null || invalid.stream().anyMatch(n -> n == null || n < 0 || n >= q.body().items().size()))
                 throw ApiException.bad("评分项编号有误");
-            db.sql("UPDATE question SET state='DISABLED', review_note=?, invalid_items=? WHERE id=?")
+            db.sql("UPDATE question SET state='DISABLED', corrected_at=CURRENT_TIMESTAMP(6), review_note=?, invalid_items=? WHERE id=?")
                     .params(note, json.write(invalid), id).update();
         } else {
             if (!"DRAFT".equals(q.state())) throw ApiException.conflict("该题已经审核，请刷新");
