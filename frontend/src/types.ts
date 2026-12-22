@@ -13,3 +13,12 @@ export type Progress = {
 export type Feedback = {id:number; questionId:number; message:string; reply:string; createdAt:string}
 export type Source = {id:number; title:string; url:string; revision:number; quote:string; withdrawn:boolean}
 export type Explanation = {reference:string; points:string[]; sources:Source[]}
+export type Mark = {
+  index:number; point:string; status:string; score:number; max:number; evidence:string
+  turn:number; reason:string; source:Source; extra:Source|null
+}
+export type Grade = {items:Mark[]; score:number; max:number; assessed:number; advice:string}
+export type Attempt = {
+  id:number; question:Question; answer:string; mode:'SELF'|'AI'; usedHint:boolean; selfRating:string
+  createdAt:string; originInterview:number|null; result:Grade|null; explanation:Explanation
+}

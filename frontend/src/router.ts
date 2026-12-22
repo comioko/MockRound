@@ -11,6 +11,8 @@ export const router = createRouter({
     {path:'/', component:Home, meta:{title:'首页', public:true}},
     {path:'/login', component:Login, meta:{title:'账号登录', public:true}},
     {path:'/practice', component:Practice, meta:{title:'专项练习', public:true}},
+    {path:"/practice/:id", component:() => import("./views/Solve.vue"), meta:{title:"练习答题"}},
+    {path:"/review", component:() => import("./views/Review.vue"), meta:{title:"我的复习"}},
     {path:'/:pathMatch(.*)*', redirect:'/'}
   ]
 })
