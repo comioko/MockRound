@@ -1,0 +1,74 @@
+.shell:has(.home) {
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse 48% 59% at 74% 35%,#30307d64,transparent 78%),
+    radial-gradient(ellipse 46% 50% at 15% 55%,#1039673d,transparent 81%),
+    linear-gradient(122deg,#0a1022,#0a1024 52%,#101331)
+}
+.home { padding-bottom:70px }
+.hero { position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(416px,53vh,565px) }
+.hero-copy { position:relative;z-index:1;padding:45px 0 53px }
+.orb { z-index:-1;position:absolute;width:min(60%,700px);top:50%;right:-2%;transform:translateY(-50%);user-select:none;pointer-events:none }
+.orb img { width:100%;animation:orbit-drift 8s ease-in-out infinite }
+@keyframes orbit-drift { 50% { transform:translateY(-5px) scale(1.012) } }
+.kicker { display:flex;align-items:center;gap:11px;color:#8ae6ff;font-weight:550;font-size:15px;letter-spacing:2px }
+.kicker i { width:8px;height:8px;border-radius:100%;background:#8be8ff;box-shadow:0 0 12px #75eaffbd,0 0 0 5px #90e9ff0d;margin-left:4px }
+.hero h1 { font-size:clamp(46px,5.2vw,73px);line-height:1.2;letter-spacing:-2px;margin:21px 0 24px;font-weight:690 }
+.facts,.facts span { display:flex;align-items:center;gap:8px }
+.facts { gap:18px;color:#afbdd8;font-size:16px }
+.facts svg { width:17px;height:17px;color:#93a7d2 }
+.facts i { height:13px;width:1px;background:#a3b6e238 }
+.start-interview { height:55px;padding:0 27px;border-radius:32px;gap:11px;font-size:17px;margin-top:40px;box-shadow:0 6px 34px #6767f434 }
+.start-interview svg:first-child { width:23px;height:23px }
+.start-interview svg:last-child { margin-left:9px;transition:transform .2s }
+.start-interview:hover svg:last-child { transform:translateX(3px) }
+.practice-section { position:relative }
+.practice-section h2 { font-size:25px }
+.topic-tiles { margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px }
+.topic-card { --tint:#82deff;--glow:#51bfff1a;border:1px solid #8cb4ee30;background:linear-gradient(120deg,#afc7ff0c,#b0baff05);border-radius:20px;padding:24px 25px 23px }
+.topic-card.tint-1 { --tint:#b8a8ff;--glow:#9872ff20 }
+.topic-card.tint-2 { --tint:#72e5d4;--glow:#56e8d819 }
+.topic-card:hover { background-color:var(--glow);border-color:color-mix(in srgb,var(--tint) 47%,transparent);transform:translateY(-3px) }
+.topic-icon { background:var(--glow);color:var(--tint);display:grid;place-items:center;width:46px;height:46px;border-radius:14px }
+.topic-icon svg { width:25px;height:25px }
+.topic-card h3 { margin-left:6px;font-size:19px;font-weight:600 }
+.topic-card .arrow { margin-left:auto }
+.tile-progress { color:var(--muted);font-size:13px;display:flex;justify-content:space-between;margin:22px 1px 9px;font-variant-numeric:tabular-nums }
+.tile-progress b { color:#d9e4fa;font-weight:500 }
+.topic-card .bar>div { background:var(--tint) }
+.login-layout { display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:6%;min-height:calc(100svh - 80px);padding:46px 0 }
+.login-art img { width:100% }
+.login-art div { display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);letter-spacing:1px }
+.login-form { width:100%;max-width:440px;padding:38px;gap:22px;box-shadow:0 25px 100px #02051438 }
+.login-form .link { align-self:center }
+@media(max-width:1000px){
+  .orb { right:-7% }
+  .facts { gap:12px;font-size:14px }
+  .topic-tiles { gap:12px }
+  .topic-card { padding:17px }
+  .topic-card h3 { font-size:17px;margin:0 }
+  .topic-icon { width:38px;height:38px;border-radius:12px }
+  .topic-icon svg { width:22px;height:22px }
+}
+@media(max-width:750px) {
+  .login-layout { display:flex;justify-content:center }
+  .login-art { display:none }
+  .topic-tiles { grid-template-columns:1fr;margin-top:15px }
+  .topic-card { border-radius:16px }
+  .hero { min-height:372px }
+  .facts svg { display:none }
+  .hero h1 { font-size:41px }
+  .tile-progress { margin:12px 0 6px }
+  .practice-section h2 { font-size:22px }
+}
+@media(max-width:600px) {
+  .hero { text-align:center;justify-content:center;min-height:0;display:grid;grid-template-columns:1fr;grid-template-rows:auto auto;margin-bottom:34px }
+  .hero-copy { display:contents }
+  .kicker,.facts { justify-content:center }
+  .kicker { margin:36px 0 12px;font-size:13px }
+  .hero h1 { margin:0 0 12px;font-size:clamp(35px,9.5vw,46px);letter-spacing:-1px }
+  .orb { position:relative;grid-row:4;top:auto;right:auto;transform:none;width:100%;margin:-10px auto -22px;max-width:350px }
+  .start-interview { grid-row:5;margin:0 auto;font-size:16px;height:49px }
+  .facts { font-size:13px }
+  .home { padding-bottom:32px }
+}

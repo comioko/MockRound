@@ -1,0 +1,24 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useApp } from './store'
+import Home from './views/Home.vue'
+import Login from './views/Login.vue'
+import Practice from './views/Practice.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior: () => ({top:0}),
+  routes: [
+    {path:'/', component:Home, meta:{title:'首页', public:true}},
+    {path:'/login', component:Login, meta:{title:'账号登录', public:true}},
+    {path:'/practice', component:Practice, meta:{title:'专项练习', public:true}},
+    {path:'/:pathMatch(.*)*', redirect:'/'}
+  ]
+})
+
+router.beforeEach(to => {
+  const state = useApp()
+  if (!to.meta.public && !state.user) return {path:'/login', query:{next:to.fullPath}}
+  if (to.meta.admin && !state.isAdmin) return '/'
+  if (to.path === '/login' && state.user) return '/'
+  document.title = String(to.meta.title) + ' · MockRound'
+})

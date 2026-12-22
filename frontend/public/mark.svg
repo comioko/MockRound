@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs><linearGradient id="aurora" x1="3" y1="3" x2="36" y2="35" gradientUnits="userSpaceOnUse"><stop stop-color="#9afff6"/><stop offset=".5" stop-color="#7adeff"/><stop offset="1" stop-color="#929aff"/></linearGradient></defs>
+  <rect width="40" height="40" rx="13" fill="url(#aurora)"/>
+  <path stroke="#101732" stroke-width="3.6" stroke-linecap="round" d="M10 21v5m6.5-12v15M23 10v16m6.5-10v6"/>
+</svg>
