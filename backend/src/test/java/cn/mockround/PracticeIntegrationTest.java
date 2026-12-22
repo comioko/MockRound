@@ -48,5 +48,12 @@ class PracticeIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.selfRating").value("REVIEW"));
         mvc.perform(get("/api/progress").with(actor)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.review==true)]").isNotEmpty());
+        bank.review(questionId,"DISABLE","示例题已勘误",java.util.List.of(0));
+        mvc.perform(get("/api/practice/history").with(actor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(questionId));
+        mvc.perform(get("/api/practice/"+questionId).with(actor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].correction").value("示例题已勘误"));
+        mvc.perform(get("/api/practice/"+questionId).with(jwt().jwt(j->j.subject("999999999"))))
+                .andExpect(status().isNotFound());
     }
 }

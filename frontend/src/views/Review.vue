@@ -1,23 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { ArrowUpRight, Bookmark, ListChecks, BookOpen, History, ArrowRight } from '@lucide/vue'
 import { useApp } from '../store'
 import { api, dateLabel } from '../api'
-import type { Progress } from '../types'
+import type { Progress, Question } from '../types'
 const app = useApp()
 const tabs = [
   { label: '待复习', icon: ListChecks },
   { label: '我的收藏', icon: Bookmark },
   { label: '练习记录', icon: History }
 ]
+const history = ref<Question[]>([])
+onMounted(async () => {
+  history.value = await api<Question[]>('/practice/history')
+})
 const tab = ref(0)
 const topic = ref(0)
 const rows = computed(() =>
   app.progress.flatMap((s) => {
-    const q = app.questions.find((x) => x.family === s.family)
+    const latest = app.questions.find((x) => x.family === s.family)
+    const q = latest || (tab.value === 2 ? history.value.find((x) => x.family === s.family) : undefined)
     if (!q || (topic.value && topic.value !== q.topicId)) return []
     if (![s.review, s.favorite, s.attempts > 0][tab.value]) return []
-    return [{ q, s }]
+    return [{ q, s, unavailable: !latest }]
   })
 )
 async function remove(id: number) {
@@ -56,11 +61,12 @@ async function remove(id: number) {
       </select>
     </div>
     <div class="surface list">
-      <div class="question-row" v-for="{ q, s } in rows" :key="q.id">
+      <div class="question-row" v-for="{ q, s, unavailable } in rows" :key="q.id">
         <RouterLink :to="'/practice/' + q.id + (tab === 2 ? '?history=1' : '')" class="grow">
           <div class="meta-line wrap">
             <span class="tag">{{ app.topicName(q.topicId) }}</span>
             {{ q.concept }}
+            <span v-if="unavailable" class="tag amber">已停用 · 仅回看</span>
             <span v-if="s.lastAt">已练 {{ s.attempts }} 次 · {{ dateLabel(s.lastAt) }}</span>
             <span v-if="s.originInterview" class="accent">来自面试 #{{ s.originInterview }}</span>
             <span v-if="s.mastery === 'MASTERED'" class="done">已掌握</span>

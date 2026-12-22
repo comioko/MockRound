@@ -60,5 +60,6 @@ export type Attempt = {
   createdAt: string
   originInterview: number | null
   result: Grade | null
+  correction: string
   explanation: Explanation
 }

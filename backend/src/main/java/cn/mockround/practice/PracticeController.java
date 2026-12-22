@@ -36,7 +36,7 @@ public class PracticeController {
     record Row(long id, long questionId, String answer, String mode, boolean usedHint, String selfRating,
                String assessment, LocalDateTime createdAt, Long originInterview) {}
     public record Attempt(long id, Summary question, String answer, String mode, boolean usedHint, String selfRating,
-                   LocalDateTime createdAt, Long originInterview, Result result, Explanation explanation) {}
+                   LocalDateTime createdAt, Long originInterview, Result result, Explanation explanation, String correction) {}
 
     @PostMapping("/{questionId}")
     Attempt create(@PathVariable long questionId, @RequestBody Answer body) {
@@ -62,13 +62,27 @@ public class PracticeController {
         return render(get(id));
     }
 
+    @GetMapping("/history")
+    List<Summary> attempted() {
+        return db.sql("""
+                SELECT q.id,q.family,q.revision,q.topic_id,q.concept,q.difficulty,q.kind,q.prompt
+                  FROM question q JOIN practice_attempt p ON p.question_id=q.id
+                 WHERE p.id IN (
+                    SELECT MAX(a.id) FROM practice_attempt a JOIN question v ON a.question_id=v.id
+                    WHERE a.user_id=? GROUP BY v.family
+                 ) ORDER BY p.id DESC
+                """).param(Current.id()).query(Summary.class).list();
+    }
+
     @GetMapping("/{questionId}")
-    List<Attempt> history(@PathVariable long questionId) {
-        var q = bank.published(questionId);
+    List<Attempt> history(@PathVariable long questionId, @RequestParam(required=false) Long before) {
+        var q = bank.get(questionId);
+        if (!q.state().equals("PUBLISHED") && db.sql("SELECT COUNT(*) FROM practice_attempt WHERE question_id=? AND user_id=?")
+                .params(questionId,Current.id()).query(Integer.class).single()==0) throw ApiException.missing();
         return db.sql("""
                 SELECT p.* FROM practice_attempt p JOIN question q ON p.question_id=q.id
-                 WHERE p.user_id=? AND q.family=? ORDER BY p.id DESC LIMIT 30
-                """).params(Current.id(),q.family()).query(Row.class).list().stream().map(this::render).toList();
+                 WHERE p.user_id=? AND q.family=? AND p.id<? ORDER BY p.id DESC LIMIT 30
+                """).params(Current.id(),q.family(),before==null?Long.MAX_VALUE:before).query(Row.class).list().stream().map(this::render).toList();
     }
 
     @PostMapping("/attempts/{id}/retry")
@@ -102,6 +116,7 @@ public class PracticeController {
         var q = bank.get(row.questionId());
         var result = row.assessment() == null ? null : grading.display(q,json.read(row.assessment(), Grade.class), bank.beforeCorrection(q,row.createdAt()));
         return new Attempt(row.id(),q.summary(),row.answer(),row.mode(),row.usedHint(),row.selfRating(),
-                row.createdAt(),row.originInterview(),result,bank.explain(q));
+                row.createdAt(),row.originInterview(),result,bank.explain(q),
+                "DISABLED".equals(q.state()) ? q.reviewNote() : "");
     }
 }

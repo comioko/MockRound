@@ -22,7 +22,8 @@ import QuestionFeedback from '../components/QuestionFeedback.vue'
 const app = useApp()
 const route = useRoute()
 const id = Number(route.params.id)
-const q = computed(() => app.questions.find((x) => x.id === id))
+const current = computed(() => app.questions.find((x) => x.id === id))
+const q = computed(() => current.value || selected.value?.question)
 const progress = computed(() => q.value && app.status(q.value.family))
 const answer = ref('')
 const hint = ref('')
@@ -43,10 +44,22 @@ const next = computed(
 let requestId = crypto.randomUUID()
 let lastPayload = ''
 onMounted(async () => {
-  if (!q.value) return
+  if (!q.value && !route.query.history) return
   attempts.value = await api<Attempt[]>('/practice/' + id)
   if (route.query.history && attempts.value.length) selected.value = attempts.value[0]
 })
+
+async function older() {
+  const last = attempts.value.at(-1)
+  if (!last || busy.value) return
+  busy.value = true
+  try {
+    const more = await api<Attempt[]>('/practice/' + id + '?before=' + last.id)
+    attempts.value.push(...more)
+  } finally {
+    busy.value = false
+  }
+}
 
 async function flag(field: 'favorite' | 'review') {
   const value = !progress.value?.[field]
@@ -114,7 +127,7 @@ function selectAnswer(a: Attempt) {
         <ChevronLeft :size="16" />
         返回题库
       </RouterLink>
-      <div class="row" v-if="q">
+      <div class="row" v-if="current">
         <button class="link" @click="flag('favorite')">
           <Bookmark :fill="progress?.favorite ? 'currentColor' : 'none'" />
           {{ progress?.favorite ? '已收藏' : '收藏' }}
@@ -178,8 +191,10 @@ function selectAnswer(a: Attempt) {
               </small>
             </div>
             <pre class="notice">{{ selected.answer }}</pre>
+            <p v-if="selected.correction" class="warning">题目纠错 · {{ selected.correction }}</p>
+            <p v-if="!current" class="muted">题目已停用，保留历史作答供回看。</p>
             <div class="wrap">
-              <button class="secondary" @click="again" :disabled="busy">
+              <button v-if="current" class="secondary" @click="again" :disabled="busy">
                 <RefreshCw />
                 重新作答
               </button>
@@ -196,7 +211,7 @@ function selectAnswer(a: Attempt) {
             <template v-else>
               <h3>已保存回答，等待评价</h3>
               <p class="muted">模型暂未返回评价。可以先自评，也可以稍后在练习记录里重试。</p>
-              <button class="secondary" @click="update()" :disabled="busy">
+              <button v-if="current" class="secondary" @click="update()" :disabled="busy">
                 {{ busy ? '正在评价…' : '重试 AI 评价' }}
               </button>
             </template>
@@ -260,6 +275,14 @@ function selectAnswer(a: Attempt) {
             <small class="muted">
               {{ dateLabel(a.createdAt) }}{{ a.originInterview ? ' · 面试复习' : '' }}
             </small>
+          </button>
+          <button
+            v-if="progress && progress.attempts > attempts.length"
+            class="link"
+            :disabled="busy"
+            @click="older"
+          >
+            加载更早记录
           </button>
           <button v-if="selected && previous" @click="detail = !detail" class="link">
             {{ detail ? '收起对比' : '对比上一次回答' }}
