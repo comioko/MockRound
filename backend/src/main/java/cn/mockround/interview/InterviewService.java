@@ -77,7 +77,7 @@ public class InterviewService {
         return new Card(s.id(),s.direction(),s.difficulty(),s.stage(),s.plan().size(),
                 (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count(),
                 s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum(),
-                !s.background().project().isBlank(),s.createdAt(),s.finishedAt(),s.tailored());
+                !s.background().project().isBlank(),s.createdAt(),s.finishedAt(),s.tailored(),s.guided());
     }
 
     public Screen view(long user,long id) {
@@ -88,13 +88,19 @@ public class InterviewService {
             case "PROJECT" -> s.background().projectPrompt();
             case "QUESTION" -> slot.follow()!=null ? slot.follow().question() : bank.get(slot.questionId()).prompt();
             case "GRADING" -> "回答已保存，正在决定下一步…";
+            case "FEEDBACK" -> "本题已完成，请查看反馈。";
             default -> END;
         };
         List<Answer> history = new ArrayList<>();
         Stream.of(s.background().intro(),s.background().projectAnswer()).filter(Objects::nonNull).forEach(history::add);
-        for (Slot a : s.plan()) history.addAll(a.answers());
+        for (Slot a : s.plan()) {
+            for (var prior : a.rehearsals()) history.addAll(prior.answers());
+            history.addAll(a.answers());
+        }
+        String hint = s.guided() && "QUESTION".equals(s.stage()) ? bank.get(slot.questionId()).body().hint() : "";
+        Entry feedback = s.guided() && "FEEDBACK".equals(s.stage()) ? entry(s, slot) : null;
         return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,slot.topic(),
-                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history);
+                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback);
     }
 
     private boolean expired(Session s) {
@@ -113,6 +119,13 @@ public class InterviewService {
             }
             if ("END".equals(body.action())) {
                 store.save(s,"FINISHED",s.positionNo(),s.plan(),s.background());
+                return null;
+            }
+            if ("FEEDBACK".equals(s.stage()) && s.guided()) {
+                if ("NEXT".equals(body.action())) advance(s, s.current());
+                else if ("REPEAT".equals(body.action()) && s.current().rehearsals().size() < 2) {
+                    store.save(s,"QUESTION",s.positionNo(),replace(s,s.positionNo(),s.current().repeat()),s.background());
+                } else throw ApiException.bad("请选择下一题，每题最多可重答两次");
                 return null;
             }
             boolean skip = "SKIP".equals(body.action());
@@ -135,12 +148,9 @@ public class InterviewService {
                 store.save(s,intro && !bg.project().isBlank() ? "PROJECT" : "QUESTION",s.positionNo(),s.plan(),updated);
                 return null;
             }
-            var answers = new ArrayList<>(slot.answers());
-            answers.add(answer);
-            var updated = new Slot(slot.questionId(),slot.topic(),answers,null,slot.grade(),
-                    skip && slot.answers().isEmpty(),skip,skip ? slot.pending() : true);
+            var updated = slot.add(answer, s.guided() && body.usedHint());
             if (skip) {
-                advance(s,updated);
+                completeQuestion(s,updated);
                 return null;
             }
             store.save(s,"GRADING",s.positionNo(),replace(s,s.positionNo(),updated),bg);
@@ -184,9 +194,15 @@ public class InterviewService {
                 }
             }
         }
-        var updated = new Slot(slot.questionId(),slot.topic(),slot.answers(),follow,grade,false,follow==null,grade==null);
+        var updated = slot.assessed(grade,follow);
         if (follow!=null) store.save(s,"QUESTION",s.positionNo(),replace(s,s.positionNo(),updated),s.background());
-        else advance(s,updated);
+        else completeQuestion(s,updated);
+    }
+
+    private void completeQuestion(Session s, Slot slot) {
+        if (s.guided() && !slot.skipped())
+            store.save(s,"FEEDBACK",s.positionNo(),replace(s,s.positionNo(),slot),s.background());
+        else advance(s,slot);
     }
 
     private void advance(Session s, Slot updated) {
@@ -201,24 +217,33 @@ public class InterviewService {
         return plan;
     }
 
+    private Entry entry(Session s, Slot slot) {
+        var q = bank.get(slot.questionId());
+        String outcome = slot.skipped() ? "已跳过" : slot.answers().isEmpty() ? "未考查" :
+                slot.pending() ? "待评价" : "已作答";
+        boolean old = s.finished() && bank.beforeCorrection(q,s.finishedAt());
+        var result = grading.display(q,slot.grade(),old);
+        var initial = slot.answers().size() == 1 ? result : grading.display(q,slot.firstGrade(),old);
+        var earlier = slot.rehearsals().stream().map(r ->
+                new Previous(r.answers(),grading.display(q,r.grade(),old),r.usedHint())).toList();
+        String correction = "DISABLED".equals(q.state()) ? q.reviewNote() : "";
+        return new Entry(q.summary(),slot.topic(),slot.answers(),outcome,result,
+                slot.answers().isEmpty() ? null : bank.explain(q), correction,initial,slot.usedHint(),earlier);
+    }
+
     public Report report(long user,long id) {
         var s = store.get(user,id,false);
         if (!s.finished()) throw ApiException.conflict("面试结束后才可查看报告");
         List<Entry> entries = new ArrayList<>();
         Map<String,TopicScore> scores = new LinkedHashMap<>();
         for (Slot slot : s.plan()) {
-            var q = bank.get(slot.questionId());
-            String outcome = slot.skipped() ? "已跳过" : slot.answers().isEmpty() ? "未考查" :
-                    slot.pending() ? "待评价" : "已作答";
-            boolean old = bank.beforeCorrection(q,s.finishedAt());
-            var result = grading.display(q,slot.grade(),old);
-            String correction = "DISABLED".equals(q.state()) ? q.reviewNote() : "";
-            entries.add(new Entry(q.summary(),slot.topic(),slot.answers(),outcome,result,
-                    slot.answers().isEmpty() ? null : bank.explain(q), correction));
+            var entry = entry(s,slot);
+            var result = entry.result();
+            entries.add(entry);
             var prev = scores.getOrDefault(slot.topic(),new TopicScore(slot.topic(),0,0,0,0));
             scores.put(slot.topic(),new TopicScore(slot.topic(),prev.score()+(result==null ? 0 : result.score()),
                     prev.max()+(result==null ? 0 : result.max()),prev.assessed()+(result==null ? 0 : result.assessed()),
-                    prev.applicable()+(slot.turns().isEmpty() ? 0 : q.body().items().size())));
+                    prev.applicable()+(slot.turns().isEmpty() ? 0 : entry.explanation().points().size())));
         }
         return new Report(card(s),s.background(),entries,List.copyOf(scores.values()));
     }
@@ -232,7 +257,7 @@ public class InterviewService {
         tx.executeWithoutResult(status -> {
             Session latest = store.get(user,id,true);
             if (!latest.plan().get(index).pending()) return;
-            var replacement = new Slot(slot.questionId(),slot.topic(),slot.answers(),null,grade,false,true,false);
+            var replacement = slot.assessed(grade,null);
             store.save(latest,"FINISHED",latest.positionNo(),replace(latest,index,replacement),latest.background());
         });
         return report(user,id);

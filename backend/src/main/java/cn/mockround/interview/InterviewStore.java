@@ -24,16 +24,17 @@ public class InterviewStore {
                 r.getInt("position_no"),json.list(r.getString("plan"),Slot.class),
                 json.read(r.getString("background"),Background.class),r.getObject("created_at",LocalDateTime.class),
                 r.getObject("updated_at",LocalDateTime.class),r.getObject("finished_at",LocalDateTime.class),
-                r.getBoolean("tailored"));
+                r.getBoolean("tailored"), r.getBoolean("guided"));
     }
 
     public long create(long user, Start start, List<Slot> plan, Background background) {
         var key = new GeneratedKeyHolder();
         db.sql("""
-                INSERT INTO interview(user_id,direction,difficulty,follow_limit,stage,round_id,plan,background,tailored)
-                    VALUES(?,?,?,?,'INTRO',?,?,?,?)
+                INSERT INTO interview(user_id,direction,difficulty,follow_limit,stage,round_id,plan,background,tailored,guided)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)
                 """).params(user,start.direction(),start.difficulty(),start.followLimit(),
-                        UUID.randomUUID().toString(),json.write(plan),json.write(background),start.tailored()).update(key);
+                        start.guided() ? (background.project().isBlank() ? "QUESTION" : "PROJECT") : "INTRO",
+                        UUID.randomUUID().toString(),json.write(plan),json.write(background),start.tailored(),start.guided()).update(key);
         return key.getKey().longValue();
     }
 

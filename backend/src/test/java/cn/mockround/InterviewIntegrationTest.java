@@ -71,8 +71,11 @@ class InterviewIntegrationTest {
         assertThatThrownBy(() -> interviews.report(user,id)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> interviews.view(user+9999,id)).isInstanceOf(ApiException.class);
         var q = action(started,"SKIP");
+        assertThat(q.hint()).isEmpty();
+        assertThatThrownBy(() -> action(q,"REPEAT")).isInstanceOf(ApiException.class);
         var request = respond(q,"第一点");
         var follow = interviews.submit(user,id,request);
+        assertThat(follow.feedback()).isNull();
         assertThat(follow.followNumber()).isEqualTo(1);
         assertThat(interviews.submit(user,id,request)).isEqualTo(follow);
         assertThat(interviews.view(user,id)).isEqualTo(follow);
@@ -82,9 +85,41 @@ class InterviewIntegrationTest {
         assertThat(report.topics().getFirst().score()).isEqualTo(2);
         assertThat(report.topics().getFirst().max()).isEqualTo(2);
         assertThat(report.entries().getFirst().result().items().getLast().turn()).isEqualTo(1);
+        assertThat(report.entries().getFirst().initial().score()).isEqualTo(1);
         var task = interviews.assign(user,id,0);
         assertThat(task.family()).isNotEqualTo(report.entries().getFirst().question().family());
         assertThatThrownBy(() -> interviews.report(user+9999,id)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void guidedFeedbackCanBeRestoredAndReplayedWithoutAddingScores() {
+        var config = new Start("Java 后端","基础",1,0,"",List.of(1L),null,true);
+        var q = interviews.start(user,config);
+        long id = q.session().id();
+        assertThat(q.session().stage()).isEqualTo("QUESTION");
+        assertThat(q.hint()).isNotBlank();
+        assertThat(q.feedback()).isNull();
+        var decision = new Decision(0,"已覆盖",1,"第一点",0,"原因",0,"");
+        when(model.request(anyString(),anyString(),any(),eq(Judgment.class),anyBoolean()))
+                .thenReturn(new Judgment(List.of(decision),"补充第二点"));
+        var result = interviews.submit(user,id,new Submit(UUID.fromString(q.roundId()),"ANSWER","第一点","TEXT",true));
+        assertThat(result.session().stage()).isEqualTo("FEEDBACK");
+        assertThat(result.feedback().usedHint()).isTrue();
+        assertThat(result.feedback().explanation().reference()).isNotBlank();
+        assertThat(interviews.view(user,id)).isEqualTo(result);
+        assertThatThrownBy(() -> interviews.report(user,id)).isInstanceOf(ApiException.class);
+        var repeat = action(result,"REPEAT");
+        assertThat(repeat.prompt()).isEqualTo(q.prompt());
+        assertThat(repeat.feedback()).isNull();
+        assertThat(action(result,"NEXT")).isEqualTo(repeat);
+        var again = interviews.submit(user,id,respond(repeat,"第一点和第二点"));
+        assertThat(again.feedback().previous()).hasSize(1);
+        assertThat(again.feedback().usedHint()).isFalse();
+        assertThat(action(again,"NEXT").session().stage()).isEqualTo("FINISHED");
+        var report = interviews.report(user,id);
+        assertThat(report.entries()).hasSize(1);
+        assertThat(report.entries().getFirst().previous().getFirst().usedHint()).isTrue();
+        assertThat(report.topics().getFirst().score()).isEqualTo(1);
     }
 
     @Test
