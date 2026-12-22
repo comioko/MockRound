@@ -1,0 +1,39 @@
+name: mockround
+services:
+  mysql:
+    image: mysql:8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3316}:3306"
+    environment:
+      MYSQL_DATABASE: mockround
+      MYSQL_USER: mockround
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run scripts/init-env.sh}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/init-env.sh}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u mockround mockround -e 'SELECT 1' >/dev/null"]
+      interval: 4s
+      timeout: 5s
+      retries: 25
+      start_period: 12s
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6392}:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run scripts/init-env.sh}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+volumes:
+  mysql-data:
+  redis-data:

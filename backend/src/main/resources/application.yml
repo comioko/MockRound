@@ -1,0 +1,44 @@
+server:
+  port: ${SERVER_PORT:8088}
+  address: ${BIND_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: mockround
+  config:
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties],optional:file:${user.home}/.config/mockround/services.properties
+  datasource:
+    url: jdbc:mysql://127.0.0.1:${MYSQL_PORT:3316}/mockround?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&sslMode=PREFERRED
+    username: mockround
+    password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      host: 127.0.0.1
+      port: ${REDIS_PORT:6392}
+      password: ${REDIS_PASSWORD}
+      timeout: 3s
+      repositories:
+        enabled: false
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
+  jackson:
+    time-zone: Asia/Shanghai
+mybatis-plus:
+  global-config:
+    banner: false
+knife4j:
+  enable: true
+mockround:
+  jwt-secret: ${JWT_SECRET}
+  initial-admin-password: ${ADMIN_PASSWORD}
+  llm:
+    base-url: ${MOCKROUND_LLM_BASE_URL:https://ai.semi-tech.com}
+    key: ${MOCKROUND_LLM_API_KEY:}
+    model: ${MOCKROUND_LLM_MODEL:gpt-6.3-astra}
+  speech:
+    base-url: ${MOCKROUND_SPEECH_BASE_URL:https://dashscope.aliyuncs.com}
+    key: ${MOCKROUND_SPEECH_API_KEY:}

@@ -1,0 +1,22 @@
+# Developer configuration and generated data
+.env
+.env.*
+!.env.example
+*.local
+*.log
+*.pid
+*.key
+*.pem
+*.jks
+.run/
+.DS_Store
+.idea/
+.vscode/
+*.iml
+target/
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
