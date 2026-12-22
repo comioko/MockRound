@@ -11,11 +11,28 @@ class SpeechServiceTest {
         assertThat(SpeechService.voiceFor("lin")).isEqualTo("Cherry");
         assertThat(SpeechService.voiceFor("zhou")).isEqualTo("Kai");
         assertThat(SpeechService.voiceFor("chen")).isEqualTo("Serena");
-        assertThat(SpeechService.voiceFor("gu")).isEqualTo("Eldric Sage");
+        assertThat(SpeechService.voiceFor("gu")).isEqualTo("Andre");
         assertThat(SpeechService.voiceFor("xu")).isEqualTo("Maia");
         assertThat(SpeechService.voiceFor("cheng")).isEqualTo("Ethan");
         assertThatThrownBy(() -> SpeechService.voiceFor("unknown"))
                 .isInstanceOf(cn.mockround.common.ApiException.class);
+    }
+
+    @Test
+    void completeSpeechUsesActualPcmSizeWithoutChangingOtherChunks() {
+        var b = ByteBuffer.allocate(3244).order(ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF....WAVEfmt ".getBytes()).putInt(16).putShort((short)1);
+        b.position(36).put("data".getBytes()).putInt(0x7fffff9b);
+        b.putInt(4, 0x7fffffbf);
+        SpeechService.finalizePcmHeader(b.array());
+        assertThat(b.getInt(4)).isEqualTo(3236);
+        assertThat(b.getInt(40)).isEqualTo(3200);
+        b.putInt(40, 3152);
+        SpeechService.finalizePcmHeader(b.array());
+        assertThat(b.getInt(40)).isEqualTo(3152);
+        b.position(36).put("LIST".getBytes()).putInt(0x7fffff9b);
+        SpeechService.finalizePcmHeader(b.array());
+        assertThat(b.getInt(40)).isEqualTo(0x7fffff9b);
     }
 
     @Test

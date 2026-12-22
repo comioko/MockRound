@@ -42,7 +42,7 @@ public class SpeechService {
             case "lin" -> "Cherry";
             case "zhou" -> "Kai";
             case "chen" -> "Serena";
-            case "gu" -> "Eldric Sage";
+            case "gu" -> "Andre";
             case "xu" -> "Maia";
             case "cheng" -> "Ethan";
             default -> throw ApiException.bad("请选择可用的面试官");
@@ -65,8 +65,22 @@ public class SpeechService {
                 wav = send(download, AUDIO_LIMIT);
             }
             if (!wave(wav)) throw new IOException("audio");
+            finalizePcmHeader(wav);
             return wav;
         });
+    }
+
+    // Some complete TTS responses still carry streaming length placeholders. Only
+    // normalize the canonical PCM layout. Other WAVs may have additional chunks.
+    static void finalizePcmHeader(byte[] wav) {
+        if (!wave(wav)) return;
+        var bytes = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
+        if (wav[12]!='f' || wav[13]!='m' || wav[14]!='t' || wav[15]!=' ' || bytes.getInt(16)!=16
+                || bytes.getShort(20)!=1 || wav[36]!='d' || wav[37]!='a' || wav[38]!='t' || wav[39]!='a') return;
+        if (Integer.toUnsignedLong(bytes.getInt(40)) > wav.length - 44) {
+            bytes.putInt(4, wav.length - 8);
+            bytes.putInt(40, wav.length - 44);
+        }
     }
 
     static URI trustedAudio(String url) {
