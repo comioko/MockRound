@@ -44,6 +44,7 @@ function toggle(f: Focus) {
 }
 function clear() {
   text.value = ''
+  manual.value = false
   reset()
 }
 function reset() {
@@ -78,7 +79,7 @@ async function match() {
     if (controller.signal.aborted) return
     results.value = data
     picks.value = data.matches.slice(0, 10).map(({ topicId, concept }) => ({ topicId, concept }))
-    manual.value = !picks.value.length
+    manual.value = !data.matches.length
   } finally {
     if (request === controller) pending.value = false
   }

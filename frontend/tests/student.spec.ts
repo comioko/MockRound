@@ -1,20 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
-
-async function register(page: Page) {
-  const name = 'e2e_' + randomUUID().slice(0, 8)
-  console.log('Test student', name)
-  await page.goto('/login')
-  await page.getByText('还没有账号？注册学生账号').click()
-  await page.getByLabel('账号', { exact: true }).fill(name)
-  await page.getByLabel('昵称').fill('测试同学')
-  await page.locator('input[type=password]').fill(randomUUID())
-  await page.getByRole('button', { name: '注册并登录' }).click()
-  await expect(page.getByRole('heading', { name: 'Java 后端面试' })).toBeVisible()
-}
-async function checkWidth(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-}
+import { test, expect } from '@playwright/test'
+import { register, checkWidth } from './student-helpers'
 
 test('注册后练习、订正、查看历史及退出', async ({ page }) => {
   await register(page)
