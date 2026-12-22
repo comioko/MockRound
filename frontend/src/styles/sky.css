@@ -1,0 +1,252 @@
+.shell.sky {
+  color-scheme: light;
+  --bg: #f6f8fe;
+  --ink: #17254a;
+  --muted: #566787;
+  --accent: #3454c9;
+  --line: #d9e1f4;
+  --surface: #fff;
+  --wash: #edf2fe;
+  --success: #047964;
+  --warning: #94560b;
+  --error: #b02d4e;
+  color: var(--ink);
+  background: linear-gradient(#f0f5ff, transparent 56%), var(--bg);
+}
+.sky .site-header {
+  background: #ffffffea;
+}
+.sky .top nav a {
+  color: #465879;
+}
+.sky .top nav .selected,
+.sky .top nav a:hover,
+.sky .kicker,
+.sky .theme-switch:hover {
+  color: var(--accent);
+}
+.sky .signin {
+  color: var(--accent);
+  background: #fff;
+  border-color: #c4d2f7;
+}
+.sky .logo img {
+  filter: saturate(1.55) hue-rotate(16deg);
+}
+.sky .surface,
+.sky .topic-card,
+.sky .coach-tile,
+.sky .popover,
+.sky .transcript {
+  background: white;
+  box-shadow: 0 6px 24px #4c65ac0c;
+  border-color: #dfe6f7;
+}
+.sky .popover,
+.sky .transcript,
+.sky dialog.surface {
+  box-shadow: 0 18px 55px #26377224;
+}
+.sky .history-item.active,
+.sky .history-item:hover,
+.sky .chips button.active,
+.sky .chips button:hover {
+  background: #edf2ff;
+  border-color: #aec3ff;
+}
+.sky .hero {
+  background: linear-gradient(112deg, #e0ecff, #e3e9ff 65%, #d8defe);
+  border: 1px solid #d9e1ff;
+  border-radius: 26px;
+  margin: 22px auto 32px;
+  overflow: hidden;
+}
+.sky .hero-copy {
+  padding-left: 5.2%;
+}
+.sky .hero h1 {
+  font-size: clamp(38px, 4vw, 57px);
+}
+.sky .orb {
+  right: 3%;
+  height: 98%;
+  width: 43%;
+  top: 2%;
+  transform: none;
+}
+.sky .orb img {
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  animation: none;
+}
+.sky .kicker i {
+  background: var(--accent);
+  box-shadow: 0 0 0 5px #446fee1a;
+}
+.sky .facts,
+.sky .facts svg,
+.sky .tile-progress b,
+.sky .evidence,
+.sky label {
+  color: #40537b;
+}
+.sky .facts i {
+  background: #9cafd3;
+}
+.sky input,
+.sky textarea,
+.sky select,
+.sky .answer-entry textarea {
+  background: #f9fbff;
+  color: var(--ink);
+}
+.sky ::placeholder {
+  color: #6b7c9b;
+}
+.sky input:focus,
+.sky select:focus,
+.sky textarea:focus {
+  border-color: #637dea;
+  box-shadow: 0 0 0 3px #506bde19;
+}
+.sky .primary {
+  background: linear-gradient(110deg, #315fe3, #6358de);
+  color: #fff;
+  box-shadow: 0 5px 16px #354fd52e;
+}
+.sky .primary:hover:not(:disabled) {
+  box-shadow: 0 7px 20px #354fd546;
+}
+.sky .tag {
+  color: #3459bb;
+  background: #eaf0ff;
+}
+.sky .tag.基础,
+.sky .tag.green {
+  color: var(--success);
+  background: #e2f7f1;
+}
+.sky .tag.挑战,
+.sky .tag.amber,
+.sky .warning {
+  color: var(--warning);
+  background: #fff3dc;
+}
+.sky .segmented {
+  background: #ebf0fb;
+}
+.sky .segmented button.active {
+  background: white;
+  box-shadow: 0 1px 6px #3f559515;
+}
+.sky .job-cta {
+  background: #ffffffc9;
+  border-color: #cad6fa;
+  color: #3652bd;
+}
+.sky .job-cta:hover {
+  background: #fff;
+}
+.sky .directions button {
+  background: #fff;
+}
+.sky .directions button[aria-pressed='true'] {
+  background: #e8efff;
+  border-color: #829cff;
+}
+.sky .topic-card,
+.sky .coach-tile {
+  --tint: #4265da;
+  --glow: #e6efff;
+}
+.sky .tint-1 {
+  --tint: #09856f;
+  --glow: #ddf7ef;
+}
+.sky .tint-2 {
+  --tint: #bd601c;
+  --glow: #ffefde;
+}
+.sky .topic-card:hover,
+.sky .coach-tile:hover {
+  border-color: color-mix(in srgb, var(--tint) 46%, white);
+  box-shadow: 0 8px 24px #3458b116;
+}
+.sky .room {
+  background: radial-gradient(ellipse at 50% 25%, #e0e8ff, transparent 60%), var(--bg);
+}
+.sky .host {
+  background: radial-gradient(ellipse closest-side, #a2b7f65c, transparent);
+}
+.sky .login-art img {
+  max-height: 390px;
+}
+.sky .login-form {
+  box-shadow: 0 20px 70px #2f448710;
+}
+.sky .evidence {
+  border-color: #5771dc;
+  background: #edf2ff;
+}
+.sky .bar > div {
+  background: linear-gradient(90deg, #4b72ee, #8575e5);
+}
+.sky .topic-card .bar > div {
+  background: var(--tint);
+}
+@media (min-width: 601px) and (max-width: 850px) {
+  .sky .hero-copy {
+    padding-left: 4%;
+  }
+  .sky .hero h1 {
+    font-size: 34px;
+  }
+  .sky .orb {
+    right: -3%;
+    width: 45%;
+  }
+  .sky .facts {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .sky .hero {
+    min-height: 280px;
+  }
+  .sky .job-cta,
+  .sky .start-interview {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .sky .hero {
+    margin: 18px auto 26px;
+    border-radius: 21px;
+  }
+  .sky .hero h1 {
+    font-size: clamp(29px, 8.3vw, 38px);
+    padding: 0 10px;
+  }
+  .sky .kicker {
+    margin-top: 24px;
+  }
+  .sky .orb {
+    width: 79%;
+    height: auto;
+    margin: 4px auto 0;
+    right: auto;
+    top: auto;
+    grid-row: 5;
+  }
+  .sky .hero-actions {
+    grid-row: 4;
+    margin-top: 20px;
+  }
+  .sky .orb img {
+    height: auto;
+    max-height: 188px;
+  }
+  .sky .facts {
+    gap: 9px;
+  }
+}

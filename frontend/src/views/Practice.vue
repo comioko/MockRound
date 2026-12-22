@@ -7,7 +7,7 @@ import { useApp } from '../store'
 const app = useApp()
 const route = useRoute()
 const topic = ref(Number(route.query.topic) || 0)
-const direction = ref('')
+const direction = ref(app.directions.find((d) => d === route.query.direction) || '')
 const level = ref('')
 const query = ref('')
 const topics = computed(() =>

@@ -38,7 +38,8 @@ function toggleMode() {
 <template>
   <section class="login-layout">
     <div class="login-art">
-      <img src="../assets/aurora.svg" alt="" />
+      <img v-if="app.sky" src="../assets/sky-mentor.svg" alt="" />
+      <img v-else src="../assets/aurora.svg" alt="" />
       <div>
         <AudioLines />
         模拟面试 · 专项练习 · 逐项复盘

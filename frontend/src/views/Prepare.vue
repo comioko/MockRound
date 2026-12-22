@@ -334,7 +334,8 @@ async function testMic() {
           <h3>设备检查</h3>
           <span class="tag" :class="{ green: voice }">{{ voice ? '语音模式' : '文字模式' }}</span>
         </div>
-        <img class="device-orb" src="../assets/aurora.svg" alt="" />
+        <img class="device-orb" v-if="app.sky" src="../assets/sky-mentor.svg" alt="" />
+        <img class="device-orb" v-else src="../assets/aurora.svg" alt="" />
         <div class="segmented">
           <button @click="voice = true" :disabled="!services?.speech" :class="{ active: voice }">
             <AudioLines />

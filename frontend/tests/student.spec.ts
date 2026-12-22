@@ -43,7 +43,7 @@ test('注册后练习、订正、查看历史及退出', async ({ page }) => {
 
 test('纯文字面试、恢复、跳题、报告与再练', async ({ page }) => {
   await register(page)
-  await page.getByRole('link', { name: '进入语音面试' }).click()
+  await page.getByRole('link', { name: '进入面试准备' }).click()
   await page.getByRole('button', { name: '纯文字' }).click()
   await page.getByLabel('主问题数量').selectOption('2')
   await page.getByRole('button', { name: '开始文字面试' }).click()
@@ -86,7 +86,7 @@ test('面试中确认后的轮次可恢复，未提交录音可切换到文字',
     r.fulfill({ status: 503, json: { message: '语音合成暂时不可用，请重试或改用文字' } })
   )
   await register(page)
-  await page.getByRole('link', { name: '进入语音面试' }).click()
+  await page.getByRole('link', { name: '进入面试准备' }).click()
   await page.getByRole('button', { name: '开始语音面试' }).click()
   await expect(page.getByRole('alert')).toContainText('语音合成暂时不可用')
   await page.getByRole('button', { name: '文字作答' }).click()

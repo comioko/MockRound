@@ -9,6 +9,11 @@ export const useApp = defineStore('mockround', () => {
   const progress = ref<Progress[]>([])
   const ready = ref(false)
   const problem = ref(false)
+  const sky = ref(localStorage.getItem('mockround.theme') === 'sky')
+  function toggleTheme() {
+    sky.value = !sky.value
+    localStorage.setItem('mockround.theme', sky.value ? 'sky' : 'aurora')
+  }
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const topics = computed(() => catalog.value.topics)
   const directions = computed(() => [...new Set(topics.value.flatMap((t) => t.directions.split(',')))])
@@ -65,6 +70,8 @@ export const useApp = defineStore('mockround', () => {
   }
 
   return {
+    sky,
+    toggleTheme,
     user,
     isAdmin,
     topics,
