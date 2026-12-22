@@ -43,3 +43,12 @@
 启动数据库后，运行 `(cd backend && MOCKROUND_IT=true mvn test)` 执行数据库与 Redis 集成测试。通过 `MOCKROUND_LIVE_AI=true` 显式开启真实模型测试。
 
 在开发服务启动、已安装 Chrome 的情况下，使用 `(cd frontend && npm run test:e2e)` 运行浏览器测试。可通过 `MOCKROUND_TEST_ADMIN_PASSWORD` 为管理端测试提供本地测试密码。学生端测试会在目标环境中创建以 `e2e_` 开头的临时账号，建议使用独立测试数据库。
+
+### 可选的浏览器联调
+
+在已启动的独立环境中执行。测试使用内置演示题和新注册的学生账号。若测试站点不在默认端口，请设置 `MOCKROUND_WEB_ORIGIN`。
+
+- 关闭模型的后端可在 JVM 启动时传入 `-Dmockround.llm.key= -Dmockround.speech.key=`。运行 `(cd frontend && MOCKROUND_TEST_OFFLINE=true npm run test:e2e)`，验证待评价、预设追问、快照清理等流程。此测试开关只选择用例，不会修改服务端配置。
+- 已配置文本模型时，运行 `(cd frontend && MOCKROUND_TEST_LIVE=true npm run test:e2e -- live-training.spec.ts)`。用例会发送虚构岗位及项目、测试回答，检查组卷顺序、初答与补答评分、项目点评原文。请求可能计费，外部服务超时或评分变化可能影响测试结果。
+- 已配置语音服务时，另行设置 `MOCKROUND_SYNTHETIC_WAV` 为合成中文音频的绝对路径。选择 10 秒内含“软件测试”的 PCM WAV 文件。运行 `(cd frontend && MOCKROUND_TEST_LIVE=true npm run test:e2e -- live-voice.spec.ts)`，Chrome 使用该文件模拟麦克风，检查播报、转写、修订和报告。
+- 如需保存真实联调截图，可设置 `MOCKROUND_CAPTURE_DIR` 指向仓库外的本地目录。浏览器测试默认跳过需要实际调用第三方模型的用例。
