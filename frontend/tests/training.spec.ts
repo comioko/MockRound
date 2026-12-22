@@ -181,3 +181,34 @@ test('语音陪练结束后不再发送多余播报请求', async ({ page }) => 
   await expect(page.getByText(/本场未提交有效回答/)).toBeVisible()
   expect(utterances).toHaveLength(1)
 })
+
+test('切换方向更新内置示例，手填的描述保持原样，首页沿用新方向', async ({ page }) => {
+  await button(page, '前端开发').click()
+  await link(page, '按岗位组卷').click()
+  const direction = page.getByLabel('求职方向')
+  const text = page.getByLabel(/岗位描述/)
+  await button(page, '填入 前端开发示例').click()
+  const local = page.getByLabel('仅按关键词匹配')
+  await expect(page.getByText(/仅按关键词匹配|当前使用关键词匹配/)).toBeVisible()
+  if (await local.isVisible()) await local.check()
+  for (const [d, count, gap] of [
+    ['前端开发', 2, 'JavaScript'],
+    ['数据库开发', 3, 'MongoDB'],
+    ['软件测试', 3, '自动化测试']
+  ] as const) {
+    await direction.selectOption(d)
+    await expect(text).toHaveValue(new RegExp(gap))
+    await button(page, '匹配考点').click()
+    await expect(page.getByText('匹配到 ' + count + ' 个考点')).toBeVisible()
+    await expect(page.locator('.job-plan .tag.amber').filter({ hasText: gap })).toBeVisible()
+  }
+  await text.fill('我自己粘贴的岗位要求，不要替换。')
+  await direction.selectOption('数据库开发')
+  await expect(text).toHaveValue('我自己粘贴的岗位要求，不要替换。')
+  await expect(page.locator('.match-line')).toHaveCount(0)
+  await link(page, '返回首页').click()
+  await expect(page.getByRole('heading', { name: '数据库开发面试' })).toBeVisible()
+  await link(page, '进入面试准备').click()
+  await expect(direction).toHaveValue('数据库开发')
+  await expect(page.getByLabel('主问题数量')).toHaveValue('3')
+})

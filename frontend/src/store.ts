@@ -17,6 +17,16 @@ export const useApp = defineStore('mockround', () => {
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const topics = computed(() => catalog.value.topics)
   const directions = computed(() => [...new Set(topics.value.flatMap((t) => t.directions.split(',')))])
+  const preference = 'mockround.direction'
+  const preferred = ref(sessionStorage.getItem(preference))
+  const direction = computed(
+    () => directions.value.find((d) => d === preferred.value) || directions.value[0] || ''
+  )
+  function chooseDirection(value: string) {
+    if (!directions.value.includes(value)) return
+    preferred.value = value
+    sessionStorage.setItem(preference, value)
+  }
   const questions = computed(() => catalog.value.questions)
 
   function topicName(id: number) {
@@ -76,6 +86,8 @@ export const useApp = defineStore('mockround', () => {
     isAdmin,
     topics,
     directions,
+    direction,
+    chooseDirection,
     questions,
     progress,
     ready,

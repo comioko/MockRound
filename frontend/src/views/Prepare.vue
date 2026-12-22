@@ -37,7 +37,7 @@ const app = useApp()
 const router = useRouter()
 const query = useRoute().query
 const { phase, level, problem, speak, record, finish, stop } = useAudio()
-const direction = app.directions.find((d) => d === query.direction) || app.directions[0] || ''
+const direction = app.directions.find((d) => d === query.direction) || app.direction
 const kind: Kind =
   typeof query.kind === 'string' && Object.hasOwn(kinds, query.kind) ? (query.kind as Kind) : 'TECH'
 const isTech = kind === 'TECH'
@@ -86,7 +86,11 @@ const valid = computed(
 )
 watch(
   () => form.direction,
-  (d) => {
+  (d, before) => {
+    if (before !== undefined) {
+      app.chooseDirection(d)
+      void router.replace({ query: { ...query, direction: d } })
+    }
     form.topicIds = []
     form.count = Math.min(suggestedCount(d), available.value || 1)
   },

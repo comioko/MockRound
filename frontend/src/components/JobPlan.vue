@@ -9,8 +9,26 @@ const props = defineProps<{ direction: string; difficulty: string; llm: boolean 
 const picks = defineModel<Focus[]>({ required: true })
 const pending = defineModel<boolean>('pending', { required: true })
 const app = useApp()
-const example =
-  'Java 后端实习生，掌握 Spring 事务、MySQL 联合索引，熟悉 Redis 过期策略，有 Kafka 使用经验优先。'
+const examples: Record<string, { label: string; description: string }> = {
+  'Java 后端': {
+    label: 'Java 实习',
+    description:
+      'Java 后端实习生，掌握 Spring 事务、MySQL 联合索引，熟悉 Redis 过期策略，有 Kafka 使用经验优先。'
+  },
+  数据库开发: {
+    label: '数据库开发',
+    description: '能分析 MySQL 联合索引与索引维护成本，了解 Redis 过期策略，有 MongoDB 使用经验优先。'
+  },
+  前端开发: {
+    label: '前端开发',
+    description: '掌握 HTTP 状态码和 TCP 三次握手，熟悉 JavaScript 与 Vue，能独立开发页面。'
+  },
+  软件测试: {
+    label: '软件测试',
+    description: '能用边界值设计测试，理解 HTTP 状态码和幂等语义，有自动化测试经验优先。'
+  }
+}
+const example = computed(() => examples[props.direction])
 const text = ref('')
 const offline = ref(false)
 const results = ref<Matches>()
@@ -55,6 +73,9 @@ function reset() {
   pending.value = false
 }
 watch([() => props.direction, () => props.difficulty], reset, { flush: 'sync' })
+watch(example, (next, previous) => {
+  if (previous && text.value === previous.description) text.value = next?.description || ''
+})
 watch([text, offline], () => {
   if (results.value || pending.value) reset()
 })
@@ -92,8 +113,10 @@ async function match() {
         <FileText :size="17" />
         岗位描述（JD）
       </label>
-      <button v-if="!text" type="button" class="link" @click="text = example">填入 Java 实习示例</button>
-      <button v-else type="button" class="more" @click="clear">
+      <button v-if="!text && example" type="button" class="link" @click="text = example.description">
+        填入 {{ example.label }}示例
+      </button>
+      <button v-else-if="text" type="button" class="more" @click="clear">
         <RotateCcw :size="15" />
         清空
       </button>

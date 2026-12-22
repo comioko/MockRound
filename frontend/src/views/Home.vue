@@ -27,9 +27,7 @@ import { api } from '../api'
 import { suggestedCount, interviewName, type Card } from '../interviews'
 const app = useApp()
 const active = ref<Card>()
-const preference = 'mockround.direction'
-const preferred = ref(sessionStorage.getItem(preference))
-const current = computed(() => app.directions.find((d) => d === preferred.value) || app.directions[0] || '')
+const current = computed(() => app.direction)
 const shortcuts = [
   { kind: 'PROJECT', icon: FolderCode, name: '项目深挖', desc: '讲清技术选型与个人贡献' },
   { kind: 'INTRO', icon: Mic, name: '自我介绍', desc: '用一分钟展示岗位优势' },
@@ -74,10 +72,6 @@ const iconFor = (name: string) =>
     Redis: Layers,
     软件测试: FlaskConical
   })[name] || Boxes
-function choose(direction: string) {
-  preferred.value = direction
-  sessionStorage.setItem(preference, direction)
-}
 function prepare(extra: Record<string, string> = {}) {
   return { path: '/interview', query: { direction: current.value, ...extra } }
 }
@@ -94,7 +88,7 @@ onMounted(async () => {
         :key="d"
         type="button"
         :aria-pressed="current === d"
-        @click="choose(d)"
+        @click="app.chooseDirection(d)"
       >
         <Check v-if="current === d" :size="15" />
         {{ d }}
