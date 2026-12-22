@@ -165,3 +165,19 @@ test.describe('无模型时保留练习和陪练记录', () => {
     await expect(page.getByText('还没有面试记录')).toBeVisible()
   })
 })
+
+test('语音陪练结束后不再发送多余播报请求', async ({ page }) => {
+  const utterances: string[] = []
+  await page.route('**/api/services', (r) => r.fulfill({ json: { llm: false, speech: true } }))
+  await page.route('**/api/speech/speak', (r) => {
+    utterances.push(r.request().postDataJSON().text)
+    return r.fulfill({ status: 503, json: { message: '测试中断播报' } })
+  })
+  await link(page, /自我介绍/).click()
+  await button(page, '开始语音陪练').click()
+  await expect(page.getByRole('alert')).toContainText('测试中断播报')
+  await button(page, '跳过本轮').click()
+  await link(page, '查看陪练点评').click()
+  await expect(page.getByText(/本场未提交有效回答/)).toBeVisible()
+  expect(utterances).toHaveLength(1)
+})

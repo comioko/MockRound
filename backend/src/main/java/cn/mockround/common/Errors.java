@@ -8,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -48,6 +49,12 @@ public class Errors {
     @ExceptionHandler
     ResponseEntity<Failure> missing(NoResourceFoundException e) {
         return known(ApiException.missing());
+    }
+
+    @ExceptionHandler
+    void disconnected(AsyncRequestNotUsableException e) {
+        // A cancelled download (e.g. stopped speech playback) no longer accepts a JSON response.
+        log.debug("Response stream closed by client");
     }
 
     @ExceptionHandler

@@ -21,6 +21,10 @@ test('自我介绍陪练可播报、转写、核对和回看语音回答', async
   await page.getByRole('button', { name: '软件测试', exact: true }).click()
   await page.getByRole('link', { name: /自我介绍/ }).click()
   await page.getByLabel('每题追问上限').selectOption('0')
+  let broadcasts = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/speech/speak')) broadcasts++
+  })
   const audio = page.waitForResponse('**/api/speech/speak')
   await page.getByRole('button', { name: '开始语音陪练' }).click()
   expect((await audio).status()).toBe(200)
@@ -45,5 +49,6 @@ test('自我介绍陪练可播报、转写、核对和回看语音回答', async
   await expect(page.getByText('语音转写 · 已确认')).toBeVisible()
   await expect(page.getByText(value, { exact: true })).toBeVisible()
   await expect(page.getByText('不计技术分')).toBeVisible()
+  expect(broadcasts).toBe(1)
   expect(await page.pageErrors()).toEqual([])
 })

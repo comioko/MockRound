@@ -120,7 +120,7 @@ function update(next: Screen) {
     wasVoice.value = false
     problem.value = ''
     typed.value = !voice.value
-    if (voice.value && !next.feedback) void speak(next.prompt)
+    if (voice.value && !next.feedback && !finished.value) void speak(next.prompt)
   }
 }
 async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER' | 'NEXT' | 'REPEAT') {
@@ -189,6 +189,7 @@ onBeforeUnmount(() => {
         <button class="icon" @click="history = !history" aria-label="查看已确认的问答"><History /></button>
         <button
           class="icon"
+          v-if="!finished"
           @click="toggleVoice"
           :disabled="phase === 'recording' || phase === 'transcribing'"
           :aria-label="voice ? '关闭自动播报' : '开启自动播报'"
