@@ -16,7 +16,8 @@ import {
   History
 } from '@lucide/vue'
 import { api, notifyError } from '../api'
-import { autoVoiceKey, type Screen } from '../interviews'
+import GuidedFeedback from '../components/GuidedFeedback.vue'
+import { autoVoiceKey, interviewName, type Screen } from '../interviews'
 import { useAudio } from '../audio'
 import interviewer from '../assets/interviewer.svg?raw'
 
@@ -24,6 +25,8 @@ const router = useRouter()
 const id = Number(useRoute().params.id)
 const screen = ref<Screen>()
 const lost = ref(false)
+const showHint = ref(false)
+const coach = computed(() => !!screen.value?.session.kind && screen.value.session.kind !== 'TECH')
 const marker = 'mockround.unsent.' + id
 const answer = ref('')
 const voice = ref(sessionStorage.getItem(autoVoiceKey) !== 'off')
@@ -41,12 +44,18 @@ const title = computed(() => {
   const x = screen.value
   if (!x) return ''
   switch (x.session.stage) {
+    case 'COACH':
+      return x.topic + (x.followNumber ? ' · 追问 ' + x.followNumber : '')
+    case 'FEEDBACK':
+      return x.topic + ' · 反馈'
+    case 'GRADING':
+      return '已保存本轮回答'
     case 'INTRO':
       return '自我介绍'
     case 'PROJECT':
       return '项目经历'
     case 'FINISHED':
-      return '面试结束'
+      return coach.value ? '陪练结束' : '面试结束'
     default:
       return x.topic + (x.followNumber ? ' · 追问 ' + x.followNumber : '')
   }
@@ -96,14 +105,16 @@ function update(next: Screen) {
     return
   }
   if (changed) {
+    showHint.value = false
+    window.scrollTo({ top: 0 })
     answer.value = ''
     wasVoice.value = false
     problem.value = ''
     typed.value = !voice.value
-    if (voice.value) void speak(next.prompt)
+    if (voice.value && !next.feedback) void speak(next.prompt)
   }
 }
-async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER') {
+async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER' | 'NEXT' | 'REPEAT') {
   if (!screen.value || busy.value) return
   if (action === 'SKIP' && unconfirmed.value && !window.confirm('尚有未提交的回答，确定跳过这一轮吗？'))
     return
@@ -114,6 +125,7 @@ async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER') {
       roundId: screen.value.roundId,
       action,
       text: answer.value,
+      usedHint: showHint.value,
       inputMode: wasVoice.value ? 'VOICE' : 'TEXT'
     })
     if (!disposed) update(next)
@@ -161,7 +173,9 @@ onBeforeUnmount(() => {
         <img src="/mark.svg" alt="" />
         MockRound
       </div>
-      <span class="muted">{{ screen.session.direction }}面试</span>
+      <span class="muted">
+        {{ interviewName(screen.session) }}{{ screen.session.tailored ? ' · 岗位组卷' : '' }}
+      </span>
       <div class="row ml">
         <button class="icon" @click="history = !history" aria-label="查看已确认的问答"><History /></button>
         <button
@@ -181,7 +195,10 @@ onBeforeUnmount(() => {
     <section class="room-core">
       <div class="between phase-bar">
         <span>{{ title }}</span>
-        <span class="muted">
+        <span v-if="coach" class="muted">
+          {{ screen.session.direction }} · {{ screen.session.guided ? '提纲辅导' : '直接模拟' }}
+        </span>
+        <span v-else class="muted">
           主问题
           {{
             finished
@@ -196,112 +213,141 @@ onBeforeUnmount(() => {
       <div class="bar">
         <div
           :style="{
-            width: (finished ? 100 : (Math.max(0, screen.position - 1) / screen.session.count) * 100) + '%'
+            width:
+              (finished
+                ? 100
+                : coach
+                  ? Math.min(100, (screen.transcript.length * 100) / (1 + screen.session.followLimit))
+                  : (Math.max(0, screen.position - (screen.feedback ? 0 : 1)) / screen.session.count) * 100) +
+              '%'
           }"
         ></div>
       </div>
-      <div class="host" :class="state">
-        <div class="portrait" v-html="interviewer"></div>
-        <div class="speaking-strip">
-          <i v-for="n in 11" :key="n" :style="{ animationDelay: n * 0.09 + 's' }"></i>
-        </div>
-      </div>
-      <div class="host-status">
-        <i></i>
-        {{ caption }}
-      </div>
-      <h2 aria-live="polite" class="room-question">
-        {{ waiting ? '回答已提交，正在分析本轮内容…' : screen.prompt }}
-      </h2>
-      <p v-if="lost" class="warning small">上次中断时这轮尚未提交，录音和草稿没有保存，请重新作答。</p>
-      <div v-if="problem" class="warning small" role="alert">{{ problem }}</div>
-      <div v-if="finished" class="answer-controls">
-        <RouterLink :to="'/reports/' + id" class="primary">
-          查看面试报告
-          <ArrowRight />
-        </RouterLink>
-      </div>
-      <template v-else-if="waiting">
-        <div class="answer-controls">
-          <button class="secondary" v-if="screen.recoverable" @click="send('RECOVER')">
-            <RefreshCw />
-            使用备用流程继续
-          </button>
-          <button v-else-if="!busy" class="link" @click="sync">
-            <RefreshCw />
-            刷新进度
-          </button>
-          <span class="muted" v-else>请稍候，面试官正在准备下一步。</span>
-        </div>
+      <template v-if="screen.feedback">
+        <GuidedFeedback
+          :entry="screen.feedback"
+          :busy="busy"
+          :last="screen.position === screen.session.count"
+          @send="send"
+        />
+        <button class="more" :disabled="busy" @click="endDialog?.showModal()">提前结束</button>
       </template>
       <template v-else>
-        <div class="answer-controls" v-if="playing">
-          <button class="secondary" @click="stop">
-            <CircleStop />
-            {{ phase === 'loading' ? '取消播报' : '停止播报，立即作答' }}
-          </button>
-        </div>
-        <div class="answer-controls" v-else-if="phase === 'recording'">
-          <div class="level">
-            <span :style="{ height: Math.max(5, level * 32) + 'px' }" v-for="i in 8" :key="i"></span>
+        <div class="host" :class="state">
+          <div class="portrait" v-html="interviewer"></div>
+          <div class="speaking-strip">
+            <i v-for="n in 11" :key="n" :style="{ animationDelay: n * 0.09 + 's' }"></i>
           </div>
-          <button class="primary" @click="listen">
-            <CircleStop />
-            结束回答 · {{ seconds }}s
+        </div>
+        <div class="host-status">
+          <i></i>
+          {{ caption }}
+        </div>
+        <h2 aria-live="polite" class="room-question">
+          {{ waiting ? '回答已提交，正在分析本轮内容…' : screen.prompt }}
+        </h2>
+        <p v-if="screen.preset && !waiting && !finished" class="small muted preset-hint">本轮采用预设追问</p>
+        <div class="room-hint stack-sm" v-if="screen.hint && !waiting">
+          <button class="link" v-if="!coach" @click="showHint = true" :disabled="showHint">
+            {{ showHint ? '已查看提示' : '给我提示' }}
           </button>
-          <button class="link" @click="stop">取消录音</button>
+          <p v-if="coach || showHint" class="notice">
+            <b class="accent">{{ coach ? '回答提纲' : '思路提示' }}　</b>
+            {{ screen.hint }}
+          </p>
         </div>
-        <div class="answer-controls" v-else-if="phase !== 'idle'">
-          <span>{{ caption }}…</span>
-          <button class="link" @click="stop">取消</button>
+        <p v-if="lost" class="warning small">上次中断时这轮尚未提交，录音和草稿没有保存，请重新作答。</p>
+        <div v-if="problem" class="warning small" role="alert">{{ problem }}</div>
+        <div v-if="finished" class="answer-controls">
+          <RouterLink :to="'/reports/' + id" class="primary">
+            {{ coach ? '查看陪练点评' : '查看面试报告' }}
+            <ArrowRight />
+          </RouterLink>
         </div>
-        <div class="stack-sm answer-entry" v-else>
-          <template v-if="typed">
-            <div class="between">
-              <label for="answer">{{ wasVoice ? '核对转写，可直接修改术语' : '文字回答' }}</label>
-              <small class="muted">{{ answer.length }} / 4000</small>
-            </div>
-            <textarea
-              v-model="answer"
-              id="answer"
-              rows="4"
-              maxlength="4000"
-              placeholder="在这里输入回答，确认后再提交…"
-              @keydown.ctrl.enter="answer.trim() && send('ANSWER')"
-            ></textarea>
-          </template>
+        <template v-else-if="waiting">
           <div class="answer-controls">
-            <button class="secondary" v-if="voice" @click="speak(screen.prompt)">
-              <RotateCcw />
-              重听
+            <button class="secondary" v-if="screen.recoverable" @click="send('RECOVER')">
+              <RefreshCw />
+              使用备用流程继续
             </button>
-            <button v-if="voice" :class="typed ? 'secondary' : 'primary mic-button'" @click="listen">
-              <Mic />
-              {{ typed ? '重新录音' : '开始回答' }}
+            <button v-else-if="!busy" class="link" @click="sync">
+              <RefreshCw />
+              刷新进度
             </button>
-            <button v-if="!typed" class="secondary" @click="typed = true">
-              <Keyboard />
-              文字作答
-            </button>
-            <button
-              v-else
-              class="primary"
-              @click="send('ANSWER')"
-              :disabled="!answer.trim() || answer.length > 4000"
-            >
-              <Send />
-              确认提交
+            <span class="muted" v-else>请稍候，面试官正在准备下一步。</span>
+          </div>
+        </template>
+        <template v-else>
+          <div class="answer-controls" v-if="playing">
+            <button class="secondary" @click="stop">
+              <CircleStop />
+              {{ phase === 'loading' ? '取消播报' : '停止播报，立即作答' }}
             </button>
           </div>
-          <small class="muted" v-if="!typed">每次最长录音 3 分钟，转写后可修改和重录</small>
-        </div>
-        <div class="room-footer" v-if="!finished">
-          <button class="more" :disabled="phase !== 'idle'" @click="send('SKIP')">
-            <SkipForward :size="16" />
-            跳过本轮
-          </button>
-          <button class="more" :disabled="phase !== 'idle'" @click="endDialog?.showModal()">提前结束</button>
-        </div>
+          <div class="answer-controls" v-else-if="phase === 'recording'">
+            <div class="level">
+              <span :style="{ height: Math.max(5, level * 32) + 'px' }" v-for="i in 8" :key="i"></span>
+            </div>
+            <button class="primary" @click="listen">
+              <CircleStop />
+              结束回答 · {{ seconds }}s
+            </button>
+            <button class="link" @click="stop">取消录音</button>
+          </div>
+          <div class="answer-controls" v-else-if="phase !== 'idle'">
+            <span>{{ caption }}…</span>
+            <button class="link" @click="stop">取消</button>
+          </div>
+          <div class="stack-sm answer-entry" v-else>
+            <template v-if="typed">
+              <div class="between">
+                <label for="answer">{{ wasVoice ? '核对转写，可直接修改术语' : '文字回答' }}</label>
+                <small class="muted">{{ answer.length }} / 4000</small>
+              </div>
+              <textarea
+                v-model="answer"
+                id="answer"
+                rows="4"
+                maxlength="4000"
+                placeholder="在这里输入回答，确认后再提交…"
+                @keydown.ctrl.enter="answer.trim() && send('ANSWER')"
+              ></textarea>
+            </template>
+            <div class="answer-controls">
+              <button class="secondary" v-if="voice" @click="speak(screen.prompt)">
+                <RotateCcw />
+                重听
+              </button>
+              <button v-if="voice" :class="typed ? 'secondary' : 'primary mic-button'" @click="listen">
+                <Mic />
+                {{ typed ? '重新录音' : '开始回答' }}
+              </button>
+              <button v-if="!typed" class="secondary" @click="typed = true">
+                <Keyboard />
+                文字作答
+              </button>
+              <button
+                v-else
+                class="primary"
+                @click="send('ANSWER')"
+                :disabled="!answer.trim() || answer.length > 4000"
+              >
+                <Send />
+                确认提交
+              </button>
+            </div>
+            <small class="muted" v-if="!typed">每次最长录音 3 分钟，转写后可修改和重录</small>
+          </div>
+          <div class="room-footer" v-if="!finished">
+            <button class="more" :disabled="phase !== 'idle'" @click="send('SKIP')">
+              <SkipForward :size="16" />
+              跳过本轮
+            </button>
+            <button class="more" :disabled="phase !== 'idle'" @click="endDialog?.showModal()">
+              提前结束
+            </button>
+          </div>
+        </template>
       </template>
     </section>
     <aside v-if="history" class="transcript surface stack">

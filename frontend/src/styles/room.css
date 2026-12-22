@@ -239,6 +239,31 @@
   max-width: 720px;
   margin: auto;
 }
+.room-hint {
+  margin: 0 auto 16px;
+  align-items: center;
+  max-width: 720px;
+  text-align: left;
+}
+.preset-hint {
+  margin-bottom: 14px;
+}
+.divider-above {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+@media (max-width: 400px) {
+  .prepare-layout .segmented button {
+    padding: 8px 4px;
+    gap: 5px;
+  }
+  .prepare-layout .segmented button svg {
+    width: 15px;
+  }
+  .prepare-layout .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .answer-entry textarea {
   background: #0b122987;
   border-radius: 16px;
