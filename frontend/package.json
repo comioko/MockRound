@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format": "prettier --write \"src/**/*.{ts,vue,css}\" \"tests/*.ts\" \"*.ts\" \"public/*.js\"",
+    "format:check": "prettier --check \"src/**/*.{ts,vue,css}\" \"tests/*.ts\" \"*.ts\" \"public/*.js\""
   },
   "dependencies": {
     "@lucide/vue": "^1.94.0",
@@ -20,6 +22,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.0.0",
     "@vitejs/plugin-vue": "^6.1.2",
+    "prettier": "^3.10.3",
     "typescript": "~5.9.3",
     "vite": "^8.4.5",
     "vue-tsc": "^3.4.4"

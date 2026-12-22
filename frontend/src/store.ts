@@ -5,17 +5,21 @@ import type { User, Session, Catalog, Progress } from './types'
 
 export const useApp = defineStore('mockround', () => {
   const user = ref<User | null>(null)
-  const catalog = ref<Catalog>({topics:[], questions:[]})
+  const catalog = ref<Catalog>({ topics: [], questions: [] })
   const progress = ref<Progress[]>([])
   const ready = ref(false)
   const problem = ref(false)
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const topics = computed(() => catalog.value.topics)
-  const directions = computed(() => [...new Set(topics.value.flatMap(t => t.directions.split(',')))])
+  const directions = computed(() => [...new Set(topics.value.flatMap((t) => t.directions.split(',')))])
   const questions = computed(() => catalog.value.questions)
 
-  function topicName(id:number) { return topics.value.find(t => t.id === id)?.name || '未分类' }
-  function status(family:string) { return progress.value.find(s => s.family === family) }
+  function topicName(id: number) {
+    return topics.value.find((t) => t.id === id)?.name || '未分类'
+  }
+  function status(family: string) {
+    return progress.value.find((s) => s.family === family)
+  }
   async function refresh() {
     problem.value = false
     try {
@@ -29,14 +33,17 @@ export const useApp = defineStore('mockround', () => {
 
   async function start() {
     if (token()) {
-      try { user.value = await api<User>('/auth/me') }
-      catch { storeToken(null) }
+      try {
+        user.value = await api<User>('/auth/me')
+      } catch {
+        storeToken(null)
+      }
     }
     await refresh()
     ready.value = true
   }
 
-  async function enter(form: {username: string; password: string; displayName: string}, register: boolean) {
+  async function enter(form: { username: string; password: string; displayName: string }, register: boolean) {
     const data = await api<Session>(register ? '/auth/register' : '/auth/login', 'POST', form)
     storeToken(data.token)
     user.value = data.user
@@ -50,9 +57,28 @@ export const useApp = defineStore('mockround', () => {
   }
 
   async function logout() {
-    try { await api('/auth/logout', 'POST') } finally { reset() }
+    try {
+      await api('/auth/logout', 'POST')
+    } finally {
+      reset()
+    }
   }
 
-  return { user, isAdmin, topics, directions, questions, progress, ready, problem, start, enter,
-    topicName, status, refresh, logout, reset }
+  return {
+    user,
+    isAdmin,
+    topics,
+    directions,
+    questions,
+    progress,
+    ready,
+    problem,
+    start,
+    enter,
+    topicName,
+    status,
+    refresh,
+    logout,
+    reset
+  }
 })

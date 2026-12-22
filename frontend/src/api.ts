@@ -9,12 +9,20 @@ export function storeToken(value: string | null) {
 }
 
 export class RequestError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
     super(message)
   }
 }
 
-export async function api<T = void>(url: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
+export async function api<T = void>(
+  url: string,
+  method = 'GET',
+  data?: unknown,
+  signal?: AbortSignal
+): Promise<T> {
   const headers = new Headers()
   const current = token()
   if (current) headers.set('Authorization', 'Bearer ' + current)
@@ -37,10 +45,17 @@ export async function api<T = void>(url: string, method = 'GET', data?: unknown,
       storeToken(null)
       window.dispatchEvent(new Event('session-expired'))
     }
-    throw new RequestError(error.message || (res.status === 401 ? '登录已过期，请重新登录' :
-        res.status === 403 ? '没有访问权限' : '服务暂时不可用，请稍后重试'), res.status)
+    throw new RequestError(
+      error.message ||
+        (res.status === 401
+          ? '登录已过期，请重新登录'
+          : res.status === 403
+            ? '没有访问权限'
+            : '服务暂时不可用，请稍后重试'),
+      res.status
+    )
   }
-  if (res.headers.get('content-type')?.startsWith('audio/')) return await res.blob() as T
+  if (res.headers.get('content-type')?.startsWith('audio/')) return (await res.blob()) as T
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
 }

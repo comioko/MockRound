@@ -15,9 +15,12 @@ app.config.errorHandler = (error) => {
 }
 window.addEventListener('session-expired', () => {
   state.reset()
-  void router.replace({path:'/login', query:{next:router.currentRoute.value.fullPath}})
+  void router.replace({ path: '/login', query: { next: router.currentRoute.value.fullPath } })
 })
-void state.start().then(() => {
-  app.use(router)
-  return router.isReady()
-}).then(() => app.mount('#app'))
+void state
+  .start()
+  .then(() => {
+    app.use(router)
+    return router.isReady()
+  })
+  .then(() => app.mount('#app'))

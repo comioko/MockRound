@@ -4,7 +4,7 @@ class MockRoundCapture extends AudioWorkletProcessor {
     super()
     this.pending = new Float32Array(2048)
     this.size = 0
-    this.port.onmessage = event => {
+    this.port.onmessage = (event) => {
       if (event.data === 'flush') {
         if (this.size) this.port.postMessage(this.pending.slice(0, this.size))
         this.port.postMessage('done')
