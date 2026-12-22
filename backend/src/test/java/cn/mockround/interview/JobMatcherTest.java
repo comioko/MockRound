@@ -18,8 +18,8 @@ class JobMatcherTest {
 
     JobMatcherTest() {
         when(planner.pool(anyString(), anyString(), any())).thenReturn(new InterviewPlanner.Pool(
-                Map.of(1L, "Spring", 2L, "MySQL 索引", 3L, "Redis"),
-                List.of(q(1,"依赖注入"), q(1,"声明式事务"), q(2,"联合索引"), q(3,"键的过期时间"))));
+                Map.of(1L, "Spring", 2L, "MySQL 索引", 3L, "Redis", 4L, "Java 集合"),
+                List.of(q(1,"依赖注入"), q(1,"声明式事务"), q(2,"联合索引"), q(3,"键的过期时间"), q(4,"HashMap 的键与相等性"))));
     }
 
     private Summary q(long id, String concept) {
@@ -29,7 +29,7 @@ class JobMatcherTest {
     @Test
     void scopedLocalPlanDoesNotSendOrDuplicateBroadKeywords() {
         var result = jobs.match(new Request("Java 后端", "综合",
-                "掌握 Spring 事务，要求 MySQL 联合索引，熟悉Redis 过期策略、Kafka 和 JavaScript", true));
+                "Java 后端实习生，掌握 Spring 事务，要求 MySQL 联合索引，熟悉Redis 过期策略、Kafka 和 JavaScript", true));
         assertThat(result.matches()).extracting(Match::concept).containsExactly("声明式事务", "联合索引", "键的过期时间");
         assertThat(result.gaps()).containsExactlyInAnyOrder("Kafka", "JavaScript");
         verifyNoInteractions(model);
@@ -45,6 +45,18 @@ class JobMatcherTest {
         assertThat(result.usedModel()).isTrue();
         assertThat(result.matches()).containsExactly(new Match(1L,"声明式事务","事务回滚"));
         assertThat(result.gaps()).containsExactly("图数据库");
+    }
+
+    @Test
+    void modelCannotInventARequirementFromTheJobTitleOrMapKafkaToRedis() {
+        when(model.configured()).thenReturn(true);
+        when(model.request(anyString(),anyString(),any(),eq(Extraction.class),eq(true))).thenReturn(new Extraction(List.of(
+                new Suggestion("Java 后端实习生",5), new Suggestion("Kafka",4), new Suggestion("Spring",1),
+                new Suggestion("事务回滚",2))));
+        var result = jobs.match(new Request("Java 后端","综合",
+                "Java 后端实习生，熟悉 Spring 事务与事务回滚，Kafka",false));
+        assertThat(result.matches()).containsExactly(new Match(1L,"声明式事务","Spring 事务"));
+        assertThat(result.gaps()).containsExactly("Kafka");
     }
 
     @Test

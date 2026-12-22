@@ -26,7 +26,7 @@ public class JobMatcher {
     }
 
     private static final String PROMPT = """
-            提取招聘要求中的明确技术技能，逐一匹配提供的考点。每一技能仅选最相关的一项。
+            提取招聘要求中的明确技术技能，逐一匹配提供的考点。每一技能仅选最相关的一项。不要从岗位名称或单独的编程语言推测具体考点。
             quote 必须是岗位描述中的连续原文，尽量短，不要包含姓名、单位、标点结尾或联系方式。
             number 必须是给出的考点序号。找不到相关考点时填 0，不要拿相邻技术替代。
             不生成题目或答案。至多二十项，返回 {"skills":[{"quote":"岗位技能原话","number":1}]}。
@@ -36,10 +36,16 @@ public class JobMatcher {
     private static final Map<String, List<String>> TERMS = Map.ofEntries(
             Map.entry("声明式事务", List.of("Spring 事务", "Spring事务", "@Transactional", "声明式事务")),
             Map.entry("依赖注入", List.of("依赖注入", "IoC", "Spring Boot", "SpringBoot", "Spring")),
-            Map.entry("联合索引", List.of("联合索引", "MySQL 索引", "MySQL索引", "最左前缀", "MySQL")),
+            Map.entry("联合索引", List.of("联合索引", "MySQL 联合索引", "MySQL联合索引", "MySQL 索引", "MySQL索引", "最左前缀", "MySQL")),
             Map.entry("键的过期时间", List.of("Redis 过期策略", "Redis过期策略", "过期时间", "TTL", "Redis")),
-            Map.entry("条件写入", List.of("SETNX", "条件写入")),
-            Map.entry("HashMap 的键与相等性", List.of("HashMap", "Java 集合", "Java集合", "Java")),
+            Map.entry("条件写入", List.of("Redis 条件写入", "Redis SETNX", "SETNX", "条件写入")),
+            Map.entry("列表操作", List.of("Redis 列表", "Redis列表", "RPUSH", "LPOP")),
+            Map.entry("Bean 作用域", List.of("Spring Bean 作用域", "Bean作用域")),
+            Map.entry("并发任务协调", List.of("CountDownLatch")),
+            Map.entry("共享计数", List.of("AtomicInteger")),
+            Map.entry("HTTP 响应状态", List.of("HTTP 状态码", "HTTP状态码")),
+            Map.entry("InnoDB 索引组织", List.of("MySQL InnoDB", "InnoDB", "聚簇索引")),
+            Map.entry("HashMap 的键与相等性", List.of("HashMap", "Java 集合", "Java集合")),
             Map.entry("线程池任务调度", List.of("线程池", "ThreadPoolExecutor", "Java 并发", "Java并发")),
             Map.entry("HTTP 请求语义", List.of("幂等", "HTTP")),
             Map.entry("TCP 连接建立", List.of("三次握手", "TCP")),
@@ -57,7 +63,7 @@ public class JobMatcher {
         List<Focus> options = pool.concepts();
         var matched = new LinkedHashMap<Focus, String>();
         var missing = new LinkedHashSet<String>();
-        boolean ai = false;
+        var proposals = new ArrayList<Suggestion>();
         if (!request.localOnly() && model.configured() && !options.isEmpty() && options.size() <= 200) {
             var catalog = new ArrayList<String>();
             for (var f : options)
@@ -69,9 +75,7 @@ public class JobMatcher {
                     for (var skill : extraction.skills().stream().limit(20).toList()) {
                         if (skill == null || skill.quote() == null || skill.quote().isBlank() || skill.quote().length() > 40
                                 || !text.contains(skill.quote()) || skill.number() < 0 || skill.number() > options.size()) continue;
-                        ai = true;
-                        if (skill.number() == 0) missing.add(skill.quote());
-                        else matched.putIfAbsent(options.get(skill.number() - 1), skill.quote());
+                        if (!skill.quote().matches("(?i)Java(\\s*后端)?(实习生|工程师|开发)?")) proposals.add(skill);
                     }
                 }
             } catch (ApiException ignored) {
@@ -89,23 +93,41 @@ public class JobMatcher {
             for (var alias : TERMS.getOrDefault(f.concept(), List.of())) words.put(alias, f);
         }
         for (var f : options) words.put(f.concept(), f);
-        var seen = new ArrayList<>(matched.values());
+        var seen = new ArrayList<String>();
         for (var word : words.entrySet()) {
             String name = word.getKey();
-            if (seen.stream().anyMatch(x -> contains(x, name))) continue;
             String quote = literal(text, name);
-            if (quote == null) continue;
+            if (quote == null || seen.stream().anyMatch(x -> contains(x, name))) continue;
             seen.add(quote);
             Focus choice = word.getValue();
             if (choice != null) matched.putIfAbsent(choice, quote);
             else if (options.stream().noneMatch(f -> contains(f.concept(), name)
                     || contains(pool.topics().get(f.topicId()), name))) missing.add(quote);
         }
-        missing.removeIf(g -> matched.values().stream().anyMatch(x -> contains(x, g) || contains(g, x)));
+        // Stable direct matches take precedence. A model may add paraphrases, but cannot
+        // relabel an explicitly missing technology as an unrelated question in the pool.
+        boolean ai = false;
+        for (var skill : proposals) {
+            String quote = skill.quote();
+            var direct = matched.entrySet().stream().filter(e -> overlaps(e.getValue(), quote)).findFirst();
+            if (direct.isPresent()) {
+                if (skill.number() > 0 && direct.get().getKey().equals(options.get(skill.number() - 1))) ai = true;
+                continue;
+            }
+            if (missing.stream().anyMatch(g -> overlaps(g, quote))) {
+                if (skill.number() == 0) ai = true;
+                continue;
+            }
+            if (skill.number() == 0) missing.add(quote);
+            else matched.putIfAbsent(options.get(skill.number() - 1), quote);
+            ai = true;
+        }
         var matches = matched.entrySet().stream().sorted(Comparator.comparingInt(e -> text.indexOf(e.getValue())))
                 .map(e -> new Match(e.getKey().topicId(), e.getKey().concept(), e.getValue())).toList();
         return new Result(matches, missing.stream().limit(20).toList(), ai);
     }
+
+    private static boolean overlaps(String a, String b) { return contains(a, b) || contains(b, a); }
 
     private static boolean contains(String s, String word) { return literal(s, word) != null; }
 
