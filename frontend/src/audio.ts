@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { api, RequestError } from './api'
 
 export function encodeWav(chunks: Float32Array[], rate: number): Blob {
@@ -36,8 +36,12 @@ export function encodeWav(chunks: Float32Array[], rate: number): Blob {
   return new Blob([data.buffer], { type: 'audio/wav' })
 }
 
+export type AudioPhase = 'idle' | 'loading' | 'speaking' | 'permission' | 'recording' | 'transcribing'
+export type Playback = { element: HTMLAudioElement; audio: Blob }
+
 export function useAudio() {
-  const phase = ref<'idle' | 'loading' | 'speaking' | 'permission' | 'recording' | 'transcribing'>('idle')
+  const phase = ref<AudioPhase>('idle')
+  const playback = shallowRef<Playback>()
   const problem = ref('')
   const seconds = ref(0)
   const level = ref(0)
@@ -80,6 +84,7 @@ export function useAudio() {
       player.removeAttribute('src')
     }
     player = undefined
+    playback.value = undefined
     if (address) URL.revokeObjectURL(address)
     address = ''
     release()
@@ -109,7 +114,10 @@ export function useAudio() {
         stop()
       }
       await player.play()
-      if (generation === current) phase.value = 'speaking'
+      if (generation === current) {
+        playback.value = { element: player, audio: data }
+        phase.value = 'speaking'
+      }
     } catch (e) {
       if (generation !== current) return
       problem.value = controller.signal.aborted
@@ -209,5 +217,5 @@ export function useAudio() {
     }
   }
   onBeforeUnmount(stop)
-  return { phase, seconds, level, problem, speak, record, finish, stop }
+  return { phase, seconds, level, problem, playback, speak, record, finish, stop }
 }
