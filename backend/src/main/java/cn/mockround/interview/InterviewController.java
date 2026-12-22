@@ -13,10 +13,16 @@ public class InterviewController {
     private final InterviewService interviews;
     private final InterviewStore store;
 
-    public InterviewController(InterviewService interviews, InterviewStore store) {
+    private final JobMatcher matcher;
+
+    public InterviewController(InterviewService interviews, InterviewStore store, JobMatcher matcher) {
         this.interviews = interviews;
         this.store = store;
+        this.matcher = matcher;
     }
+
+    @PostMapping("/match")
+    JobMatcher.Result match(@RequestBody JobMatcher.Request request) { return matcher.match(request); }
 
     @PostMapping
     Screen start(@RequestBody Start config) { return interviews.start(Current.id(),config); }

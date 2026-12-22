@@ -20,6 +20,7 @@ import static cn.mockround.interview.Interview.*;
 @Service
 public class InterviewService {
     private final InterviewStore store;
+    private final InterviewPlanner planner;
     private final BankService bank;
     private final TransactionTemplate tx;
     private final ModelClient ai;
@@ -28,7 +29,8 @@ public class InterviewService {
     private final JdbcClient db;
 
     public InterviewService(InterviewStore store, BankService bank, TransactionTemplate tx, ModelClient ai,
-                            GradingService grading, ProgressService progress, JdbcClient db) {
+                            GradingService grading, ProgressService progress, JdbcClient db, InterviewPlanner planner) {
+        this.planner = planner;
         this.store = store;
         this.bank = bank;
         this.tx = tx;
@@ -44,24 +46,11 @@ public class InterviewService {
             throw ApiException.bad("主问题数应为 1 至 10，每题最多追问 2 次");
         String project = Objects.toString(config.project(),"").strip();
         if (project.length()>4000) throw ApiException.bad("项目经历最多 4000 字");
+        var slots = planner.select(config);
         String projectPrompt = project.isBlank() ? "" : projectPrompt(project);
         long id = Objects.requireNonNull(tx.execute(status -> {
-            var topics = bank.topics().stream()
-                    .filter(t -> t.supports(config.direction()))
-                    .filter(t -> config.topicIds()==null || config.topicIds().isEmpty() || config.topicIds().contains(t.id()))
-                    .collect(Collectors.toMap(Topic::id,Topic::name));
-            var pool = bank.catalog().stream().filter(q -> topics.containsKey(q.topicId()))
-                    .filter(q -> "综合".equals(config.difficulty()) || q.difficulty().equals(config.difficulty()))
-                    .collect(Collectors.toCollection(ArrayList::new));
-            if (pool.size() < config.count()) throw ApiException.bad("仅有 " + pool.size() + " 道可用题，请调整题量或范围");
-            Collections.shuffle(pool);
-            // Cover different topics before selecting another question from the same topic.
-            var selected = new LinkedHashSet<Summary>();
-            Set<Long> used = new HashSet<>();
-            for (Summary q : pool) if (used.add(q.topicId())) selected.add(q);
-            selected.addAll(pool);
-            var slots = selected.stream().limit(config.count())
-                    .map(q -> new Slot(q.id(),topics.get(q.topicId()),List.of(),null,null,false,false,false)).toList();
+            // Freeze only still-published versions after the optional external project call.
+            for (var slot : slots) bank.published(slot.questionId());
             return store.create(user,config,slots,new Background(project,null,projectPrompt,null));
         }));
         return view(user,id);
@@ -88,7 +77,7 @@ public class InterviewService {
         return new Card(s.id(),s.direction(),s.difficulty(),s.stage(),s.plan().size(),
                 (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count(),
                 s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum(),
-                !s.background().project().isBlank(),s.createdAt(),s.finishedAt());
+                !s.background().project().isBlank(),s.createdAt(),s.finishedAt(),s.tailored());
     }
 
     public Screen view(long user,long id) {

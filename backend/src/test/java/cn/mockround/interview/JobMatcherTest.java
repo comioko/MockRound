@@ -1,0 +1,60 @@
+package cn.mockround.interview;
+
+import cn.mockround.ai.ModelClient;
+import cn.mockround.bank.Bank.Summary;
+import cn.mockround.common.ApiException;
+import cn.mockround.interview.JobMatcher.*;
+import org.junit.jupiter.api.Test;
+
+import java.util.*;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class JobMatcherTest {
+    final ModelClient model = mock(ModelClient.class);
+    final InterviewPlanner planner = mock(InterviewPlanner.class);
+    final JobMatcher jobs = new JobMatcher(planner, model);
+
+    JobMatcherTest() {
+        when(planner.pool(anyString(), anyString(), any())).thenReturn(new InterviewPlanner.Pool(
+                Map.of(1L, "Spring", 2L, "MySQL 索引", 3L, "Redis"),
+                List.of(q(1,"依赖注入"), q(1,"声明式事务"), q(2,"联合索引"), q(3,"键的过期时间"))));
+    }
+
+    private Summary q(long id, String concept) {
+        return new Summary(id, "family", 1, id, concept, "基础", "基础", "题干");
+    }
+
+    @Test
+    void scopedLocalPlanDoesNotSendOrDuplicateBroadKeywords() {
+        var result = jobs.match(new Request("Java 后端", "综合",
+                "掌握 Spring 事务，要求 MySQL 联合索引，熟悉Redis 过期策略、Kafka 和 JavaScript", true));
+        assertThat(result.matches()).extracting(Match::concept).containsExactly("声明式事务", "联合索引", "键的过期时间");
+        assertThat(result.gaps()).containsExactlyInAnyOrder("Kafka", "JavaScript");
+        verifyNoInteractions(model);
+    }
+
+    @Test
+    void ignoresUngroundedTextAndInvalidIndexes() {
+        when(model.configured()).thenReturn(true);
+        when(model.request(anyString(),anyString(),any(),eq(Extraction.class),eq(true))).thenReturn(new Extraction(List.of(
+                new Suggestion("虚构要求",1), new Suggestion("事务回滚",2), new Suggestion("不存在",17),
+                new Suggestion("图数据库",0))));
+        var result = jobs.match(new Request("Java 后端", "基础", "事务回滚，图数据库，不存在", false));
+        assertThat(result.usedModel()).isTrue();
+        assertThat(result.matches()).containsExactly(new Match(1L,"声明式事务","事务回滚"));
+        assertThat(result.gaps()).containsExactly("图数据库");
+    }
+
+    @Test
+    void modelFailureFallsBackToEditableLocalMatching() {
+        when(model.configured()).thenReturn(true);
+        when(model.request(anyString(),anyString(),any(),eq(Extraction.class),eq(true)))
+                .thenThrow(ApiException.bad("测试超时"));
+        var result = jobs.match(new Request("Java 后端","综合","Redis 和 Kafka",false));
+        assertThat(result.usedModel()).isFalse();
+        assertThat(result.gaps()).containsExactly("Kafka");
+        assertThat(result.matches()).extracting(Match::concept).containsExactly("键的过期时间");
+    }
+}

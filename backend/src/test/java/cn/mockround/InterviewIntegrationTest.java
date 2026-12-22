@@ -42,6 +42,24 @@ class InterviewIntegrationTest {
     }
 
     @Test
+    void confirmedConceptsAreValidatedAndKeptInOrder() {
+        var matcher = new InterviewPlanner.Focus(2L, "联合索引");
+        var transaction = new InterviewPlanner.Focus(5L, "声明式事务");
+        var config = new Start("Java 后端", "综合", 2, 0, "", List.of(), List.of(matcher, transaction));
+        var screen = interviews.start(user, config);
+        assertThat(screen.session().tailored()).isTrue();
+        action(screen, "END");
+        assertThat(interviews.report(user,screen.session().id()).entries()).extracting(e -> e.question().concept())
+                .containsExactly("联合索引", "声明式事务");
+        assertThatThrownBy(() -> interviews.start(user,
+                new Start("前端开发","综合",1,1,"",List.of(),List.of(matcher)))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> interviews.start(user,
+                new Start("Java 后端","综合",2,1,"",List.of(),List.of(matcher,matcher)))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> interviews.start(user,
+                new Start("Java 后端","综合",1,1,"",List.of(),List.of()))).isInstanceOf(ApiException.class);
+    }
+
+    @Test
     void retryRefreshAndConsolidateFollowUp() {
         var missing = new Decision(1,"未提及",0,"",-1,"尚未涉及",0,"还需要什么条件？");
         var full = new Decision(0,"已覆盖",1,"第一点",0,"原因",0,"");
