@@ -6,6 +6,19 @@ import static org.assertj.core.api.Assertions.*;
 
 class SpeechServiceTest {
     @Test
+    void interviewerSelectsPresetVoiceAndKeepsLegacyDefault() {
+        assertThat(SpeechService.voiceFor(null)).isEqualTo("Cherry");
+        assertThat(SpeechService.voiceFor("lin")).isEqualTo("Cherry");
+        assertThat(SpeechService.voiceFor("zhou")).isEqualTo("Kai");
+        assertThat(SpeechService.voiceFor("chen")).isEqualTo("Serena");
+        assertThat(SpeechService.voiceFor("gu")).isEqualTo("Eldric Sage");
+        assertThat(SpeechService.voiceFor("xu")).isEqualTo("Maia");
+        assertThat(SpeechService.voiceFor("cheng")).isEqualTo("Ethan");
+        assertThatThrownBy(() -> SpeechService.voiceFor("unknown"))
+                .isInstanceOf(cn.mockround.common.ApiException.class);
+    }
+
+    @Test
     void onlyDownloadsFromVendorStorageOverTls() {
         var url = "http://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/example.wav?a=b";
         assertThat(SpeechService.trustedAudio(url).getScheme()).isEqualTo("https");

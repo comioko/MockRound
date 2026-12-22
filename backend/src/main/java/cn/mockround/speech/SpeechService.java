@@ -36,11 +36,25 @@ public class SpeechService {
 
     public boolean configured() { return !key.isBlank(); }
 
-    public byte[] speak(String text) {
+    static String voiceFor(String interviewer) {
+        // Older clients and guided practice omit the interviewer.
+        return switch (Objects.toString(interviewer, "lin")) {
+            case "lin" -> "Cherry";
+            case "zhou" -> "Kai";
+            case "chen" -> "Serena";
+            case "gu" -> "Eldric Sage";
+            case "xu" -> "Maia";
+            case "cheng" -> "Ethan";
+            default -> throw ApiException.bad("请选择可用的面试官");
+        };
+    }
+
+    public byte[] speak(String text, String interviewer) {
         if (text == null || text.isBlank() || text.length() > 600) throw ApiException.bad("单段播报限 1 至 600 字");
+        String voice = voiceFor(interviewer);
         return measured("语音合成", () -> {
             var out = post("/api/v1/services/aigc/multimodal-generation/generation",
-                    Map.of("model","qwen3-tts-flash","input",Map.of("voice","Cherry","language_type","Chinese","text",text)));
+                    Map.of("model","qwen3-tts-flash","input",Map.of("voice",voice,"language_type","Chinese","text",text)));
             var audio = out.path("output").path("audio");
             String raw = audio.path("data").asText("");
             byte[] wav;
