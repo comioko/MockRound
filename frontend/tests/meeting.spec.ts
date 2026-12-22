@@ -35,7 +35,7 @@ const waves = () => {
 }
 async function prepare(page: Page) {
   const audio = waves()
-  const utterances: { interviewer: string; text: string }[] = []
+  const utterances: { text: string }[] = []
   await page.route('**/api/services', (r) => r.fulfill({ json: { llm: false, speech: true } }))
   await page.route('**/api/speech/speak', (r) => {
     utterances.push(r.request().postDataJSON())
@@ -48,28 +48,17 @@ async function prepare(page: Page) {
 }
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]))
 
-test('可切换五位面试官，试播与正式面试的音色一致，刷新后保留，复述不重复合成', async ({ page }) => {
+test('准备和面试只有一位面试官，试播与提问只发送文本，复述不重复合成', async ({ page }) => {
   const questions = await prepare(page)
-  await button(page, '更换面试官').click()
-  const people = page.getByRole('group', { name: '选择面试官' }).getByRole('button')
-  await expect(people).toHaveCount(6)
-  for (const [name, id] of [
-    ['周', 'zhou'],
-    ['陈', 'chen'],
-    ['顾', 'gu'],
-    ['许', 'xu'],
-    ['程', 'cheng']
-  ]) {
-    const person = button(page, new RegExp('^' + name + '老师'))
-    await person.click()
-    await expect(person).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.preview-label span')).toHaveText(name + '老师')
-    await button(page, '试播面试官声音').click()
-    await button(page, '停止播放').click()
-    expect(questions.at(-1)?.interviewer).toBe(id)
-  }
+  await expect(page.getByRole('img', { name: '面试官预览' })).toBeVisible()
+  await expect(page.locator('.meeting-host')).toHaveCount(1)
+  await expect(button(page, /更换面试官|选择面试官/)).toHaveCount(0)
+  await button(page, '试播面试官声音').click()
+  await button(page, '停止播放').click()
+  expect(questions).toEqual([{ text: expect.stringContaining('听清我的声音') }])
   await button(page, '开始语音面试').click()
-  await expect(stage(page)).toContainText('程老师')
+  await expect(stage(page).locator('.meeting-host')).toHaveCount(1)
+  await expect(stage(page)).toContainText('林老师')
   await expect(button(page, '停止播报')).toBeVisible()
   await button(page, '停止播报').click()
   await button(page, '关闭字幕').click()
@@ -78,12 +67,12 @@ test('可切换五位面试官，试播与正式面试的音色一致，刷新�
   await button(page, '停止播报').click()
   await button(page, '开启字幕').click()
   await expect(page.locator('.room-question')).toContainText('自我介绍')
-  expect(questions).toHaveLength(6)
-  expect(questions.at(-1)?.interviewer).toBe('cheng')
-  await page.evaluate(() => localStorage.setItem('mockround.interviewer', 'xu'))
+  expect(questions).toHaveLength(2)
+  expect(questions[1]).toEqual({ text: expect.stringContaining('自我介绍') })
   await page.reload()
-  await expect(stage(page)).toContainText('程老师')
-  await expect.poll(() => questions.at(-1)?.interviewer).toBe('cheng')
+  await expect(stage(page)).toContainText('林老师')
+  await expect.poll(() => questions.length).toBe(3)
+  expect(questions[2]).toEqual(questions[1])
   await expect(page.getByText(/实时评分|参考解析|给我提示|题库管理/)).toHaveCount(0)
   await button(page, '结束面试').click()
   await button(page, '继续面试').click()
@@ -92,7 +81,7 @@ test('可切换五位面试官，试播与正式面试的音色一致，刷新�
   await button(page, '确认结束').click()
   await expect(page).toHaveURL(/\/reports\/\d+$/)
   await expect(page.getByText('已评要点得分率')).toBeVisible()
-  expect(questions).toHaveLength(7)
+  expect(questions).toHaveLength(3)
 })
 
 test('本机视频不含声音。关闭、离开、面试结束时释放设备，字幕与小窗在小屏可共存', async ({ page }) => {

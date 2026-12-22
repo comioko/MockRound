@@ -26,7 +26,7 @@ onBeforeUnmount(fallback)
 <template>
   <div class="meeting-host" aria-hidden="true">
     <div class="office-chair"></div>
-    <img v-if="!live" :src="host.poster" alt="" />
+    <img v-if="!live" src="./interviewer.webp" alt="" />
     <canvas ref="surface" :class="{ live }" @webglcontextlost="fallback" />
   </div>
 </template>

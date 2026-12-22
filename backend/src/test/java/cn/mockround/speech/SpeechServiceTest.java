@@ -6,19 +6,6 @@ import static org.assertj.core.api.Assertions.*;
 
 class SpeechServiceTest {
     @Test
-    void interviewerSelectsPresetVoiceAndKeepsLegacyDefault() {
-        assertThat(SpeechService.voiceFor(null)).isEqualTo("Cherry");
-        assertThat(SpeechService.voiceFor("lin")).isEqualTo("Cherry");
-        assertThat(SpeechService.voiceFor("zhou")).isEqualTo("Kai");
-        assertThat(SpeechService.voiceFor("chen")).isEqualTo("Serena");
-        assertThat(SpeechService.voiceFor("gu")).isEqualTo("Andre");
-        assertThat(SpeechService.voiceFor("xu")).isEqualTo("Maia");
-        assertThat(SpeechService.voiceFor("cheng")).isEqualTo("Ethan");
-        assertThatThrownBy(() -> SpeechService.voiceFor("unknown"))
-                .isInstanceOf(cn.mockround.common.ApiException.class);
-    }
-
-    @Test
     void completeSpeechUsesActualPcmSizeWithoutChangingOtherChunks() {
         var b = ByteBuffer.allocate(3244).order(ByteOrder.LITTLE_ENDIAN);
         b.put("RIFF....WAVEfmt ".getBytes()).putInt(16).putShort((short)1);

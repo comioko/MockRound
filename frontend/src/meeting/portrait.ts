@@ -3,9 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { AudioPhase, Playback } from '../audio'
 import { speechMotion } from './speechMotion'
-import type { Interviewer } from './interviewers'
+import model from './interviewer.glb?url'
 
-export type HostState = { phase: AudioPhase | 'thinking'; playback?: Playback; host: Interviewer }
+export type HostState = { phase: AudioPhase | 'thinking'; playback?: Playback }
 
 function disposePortrait(root: Object3D) {
   root.traverse((obj) => {
@@ -19,7 +19,7 @@ function disposePortrait(root: Object3D) {
 // separate from Vue's reactive updates and never drive the mouth from student audio.
 export async function attachPortrait(canvas: HTMLCanvasElement, state: HostState, signal: AbortSignal) {
   if (signal.aborted) return false
-  const response = await fetch(state.host.model, { signal })
+  const response = await fetch(model, { signal })
   if (!response.ok) throw new Error('面试官模型加载失败')
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')

@@ -19,8 +19,7 @@ import { api } from '../api'
 import { useApp } from '../store'
 import { useAudio } from '../audio'
 import JobPlan from '../components/JobPlan.vue'
-import HostPicker from '../meeting/HostPicker.vue'
-import { interviewerFor, hostKey } from '../meeting/interviewers'
+import InterviewHost from '../meeting/InterviewHost.vue'
 import {
   kinds,
   outlines,
@@ -39,7 +38,6 @@ const app = useApp()
 const router = useRouter()
 const query = useRoute().query
 const { phase, level, problem, playback, speak, record, finish, stop } = useAudio()
-const host = ref(interviewerFor())
 const direction = app.directions.find((d) => d === query.direction) || app.direction
 const kind: Kind =
   typeof query.kind === 'string' && Object.hasOwn(kinds, query.kind) ? (query.kind as Kind) : 'TECH'
@@ -104,14 +102,13 @@ watch(job, () => {
   targets.value = []
   matching.value = false
 })
-watch([voice, guided, host], () => {
+watch([voice, guided], () => {
   stop()
   problem.value = ''
 })
-watch(host, (value) => localStorage.setItem(hostKey, value.id))
 function previewVoice() {
   if (phase.value !== 'idle') return stop()
-  void speak('你好，我是你的面试官。现在可以听清我的声音吗？', guided.value ? undefined : host.value.id)
+  void speak('你好，我是你的面试官。现在可以听清我的声音吗？')
 }
 onMounted(async () => {
   const [past, p, s] = await Promise.all([
@@ -145,7 +142,6 @@ async function launch() {
         })
       : await api<Screen>('/interviews/coaching', 'POST', { ...general, kind })
     sessionStorage.setItem(autoVoiceKey, voice.value ? 'on' : 'off')
-    if (!screen.session.guided) sessionStorage.setItem(hostKey + '.' + screen.session.id, host.value.id)
     await router.push('/interview/' + screen.session.id)
   } finally {
     busy.value = false
@@ -351,13 +347,9 @@ async function testMic() {
           <h3>设备检查</h3>
           <span class="tag" :class="{ green: voice }">{{ voice ? '语音模式' : '文字模式' }}</span>
         </div>
-        <HostPicker
-          v-if="!guided"
-          v-model="host"
-          :phase="phase"
-          :playback="playback"
-          :disabled="busy || phase === 'recording' || phase === 'permission' || phase === 'transcribing'"
-        />
+        <div v-if="!guided" class="host-preview" role="img" aria-label="面试官预览">
+          <InterviewHost :phase="phase" :playback="playback" />
+        </div>
         <img class="device-orb" v-else-if="app.sky" src="../assets/sky-mentor.svg" alt="" />
         <img class="device-orb" v-else src="../assets/aurora.svg" alt="" />
         <div class="segmented">
@@ -403,3 +395,13 @@ async function testMic() {
     </div>
   </section>
 </template>
+
+<style scoped>
+.host-preview {
+  position: relative;
+  height: clamp(182px, 23vh, 242px);
+  overflow: clip;
+  border-radius: 15px;
+  background: #978b82 center 40% / cover url('../meeting/office.jpg');
+}
+</style>

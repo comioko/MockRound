@@ -30,12 +30,10 @@ import { api } from '../api'
 import { interviewName, kinds, type Screen, type Services } from '../interviews'
 import InterviewHost from './InterviewHost.vue'
 import { useCamera } from './camera'
-import type { Interviewer } from './interviewers'
 import './meeting.css'
 
 const props = defineProps<{
   screen: Screen
-  host: Interviewer
   audio: ReturnType<typeof useAudio>
   voice: boolean
   busy: boolean
@@ -140,7 +138,7 @@ function end() {
 }
 function repeat() {
   if (playing.value) return stop()
-  void speak(props.screen.prompt, props.host.id)
+  void speak(props.screen.prompt)
 }
 watch(
   () => props.screen.roundId,
@@ -242,11 +240,11 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <div class="meeting-stage">
-      <InterviewHost :host="host" :phase="phaseName" :playback="playback" />
+      <InterviewHost :phase="phaseName" :playback="playback" />
       <div class="stage-top">
         <div class="nameplate">
           <AudioLines :class="{ talking: phase === 'speaking' }" />
-          <span>{{ host.name }}</span>
+          <span>林老师</span>
           <span class="host-role">AI 面试官</span>
         </div>
         <span class="call-progress">{{ progress }}</span>

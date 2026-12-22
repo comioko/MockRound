@@ -25,7 +25,7 @@ public class SpeechController {
         this.redis = redis;
     }
 
-    record Read(String text, String interviewer) {}
+    record Read(String text) {}
 
     @GetMapping("/services")
     Map<String,Boolean> status() {
@@ -36,7 +36,7 @@ public class SpeechController {
     ResponseEntity<byte[]> speak(@RequestBody Read read) {
         limit();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("audio/wav"))
-                .body(speech.speak(read.text(), read.interviewer()));
+                .body(speech.speak(read.text()));
     }
 
     @PostMapping(value="/speech/transcribe",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
