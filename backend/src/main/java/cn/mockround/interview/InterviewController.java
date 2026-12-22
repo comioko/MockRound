@@ -24,6 +24,12 @@ public class InterviewController {
     @PostMapping("/match")
     JobMatcher.Result match(@RequestBody JobMatcher.Request request) { return matcher.match(request); }
 
+    @PostMapping("/coaching")
+    Screen coaching(@RequestBody Coaching.Config config) { return interviews.startCoach(Current.id(),config); }
+
+    @PostMapping("/{id}/coaching/retry")
+    Report retryCoach(@PathVariable long id) { return interviews.retryCoach(Current.id(),id); }
+
     @PostMapping
     Screen start(@RequestBody Start config) { return interviews.start(Current.id(),config); }
 

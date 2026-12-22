@@ -24,17 +24,28 @@ public class InterviewStore {
                 r.getInt("position_no"),json.list(r.getString("plan"),Slot.class),
                 json.read(r.getString("background"),Background.class),r.getObject("created_at",LocalDateTime.class),
                 r.getObject("updated_at",LocalDateTime.class),r.getObject("finished_at",LocalDateTime.class),
-                r.getBoolean("tailored"), r.getBoolean("guided"));
+                r.getBoolean("tailored"), r.getBoolean("guided"), r.getString("kind"));
     }
 
     public long create(long user, Start start, List<Slot> plan, Background background) {
+        String stage = start.guided() ? (background.project().isBlank() ? "QUESTION" : "PROJECT") : "INTRO";
+        return insert(user, start.direction(), start.difficulty(), start.followLimit(), stage, plan, background,
+                start.tailored(), start.guided(), "TECH");
+    }
+
+    public long createCoach(long user, Coaching.Config config, Background background) {
+        return insert(user, config.direction(), "综合", config.followLimit(), "COACH", List.of(), background,
+                false, config.guided(), config.kind());
+    }
+
+    private long insert(long user, String direction, String difficulty, int limit, String stage, List<Slot> plan,
+                        Background background, boolean tailored, boolean guided, String kind) {
         var key = new GeneratedKeyHolder();
         db.sql("""
-                INSERT INTO interview(user_id,direction,difficulty,follow_limit,stage,round_id,plan,background,tailored,guided)
-                    VALUES(?,?,?,?,?,?,?,?,?,?)
-                """).params(user,start.direction(),start.difficulty(),start.followLimit(),
-                        start.guided() ? (background.project().isBlank() ? "QUESTION" : "PROJECT") : "INTRO",
-                        UUID.randomUUID().toString(),json.write(plan),json.write(background),start.tailored(),start.guided()).update(key);
+                INSERT INTO interview(user_id,direction,difficulty,follow_limit,stage,round_id,plan,background,tailored,guided,kind)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """).params(user,direction,difficulty,limit,stage,UUID.randomUUID().toString(),json.write(plan),
+                        json.write(background),tailored,guided,kind).update(key);
         return key.getKey().longValue();
     }
 

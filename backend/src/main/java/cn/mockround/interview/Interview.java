@@ -26,7 +26,15 @@ public final class Interview {
     }
     public record Answer(String roundId, String question, String text, String inputMode,
                          Integer target, String trigger, boolean skipped) {}
-    public record Background(String project, Answer intro, String projectPrompt, Answer projectAnswer) {}
+    public record Background(String project, Answer intro, String projectPrompt, Answer projectAnswer,
+                             Coaching.State coaching) {
+        public Background(String project, Answer intro, String projectPrompt, Answer projectAnswer) {
+            this(project, intro, projectPrompt, projectAnswer, null);
+        }
+        public Background withCoaching(Coaching.State state) {
+            return new Background(project, intro, projectPrompt, projectAnswer, state);
+        }
+    }
     public record Rehearsal(List<Answer> answers, Grade grade, boolean usedHint) {}
     public record Previous(List<Answer> answers, Result result, boolean usedHint) {}
     public record Slot(long questionId, String topic, List<Answer> answers, Next follow, Grade grade,
@@ -62,17 +70,19 @@ public final class Interview {
     public record Session(long id, long userId, String direction, String difficulty, int followLimit,
                           String stage, String roundId, int positionNo, List<Slot> plan, Background background,
                           LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime finishedAt, boolean tailored,
-                          boolean guided) {
+                          boolean guided, String kind) {
+        public boolean isCoaching() { return !"TECH".equals(kind); }
         public boolean finished() { return "FINISHED".equals(stage); }
-        public boolean processing() { return "GRADING".equals(stage); }
+        public boolean processing() { return "GRADING".equals(stage) || "COMMENTING".equals(stage); }
         public Slot current() { return plan.get(positionNo); }
     }
 
     public record Card(long id, String direction, String difficulty, String stage, int count, int answered,
                        int followUps, boolean hasProject, LocalDateTime createdAt, LocalDateTime finishedAt, boolean tailored,
-                       boolean guided) {}
+                       boolean guided, String kind, int followLimit) {}
     public record Screen(Card session, String roundId, int position, String prompt, String topic,
-                         int followNumber, boolean recoverable, List<Answer> transcript, String hint, Entry feedback) {}
+                         int followNumber, boolean recoverable, List<Answer> transcript, String hint, Entry feedback,
+                         boolean preset) {}
     public record Entry(Summary question, String topic, List<Answer> answers, String outcome,
                         Result result, Explanation explanation, String correction, Result initial,
                         boolean usedHint, List<Previous> previous) {}

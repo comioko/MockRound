@@ -21,6 +21,7 @@ import static cn.mockround.interview.Interview.*;
 public class InterviewService {
     private final InterviewStore store;
     private final InterviewPlanner planner;
+    private final Coaching coach;
     private final BankService bank;
     private final TransactionTemplate tx;
     private final ModelClient ai;
@@ -29,7 +30,9 @@ public class InterviewService {
     private final JdbcClient db;
 
     public InterviewService(InterviewStore store, BankService bank, TransactionTemplate tx, ModelClient ai,
-                            GradingService grading, ProgressService progress, JdbcClient db, InterviewPlanner planner) {
+                            GradingService grading, ProgressService progress, JdbcClient db, InterviewPlanner planner,
+                            Coaching coach) {
+        this.coach = coach;
         this.planner = planner;
         this.store = store;
         this.bank = bank;
@@ -58,6 +61,12 @@ public class InterviewService {
 
     record ProjectQuestion(String question) {}
 
+    public Screen startCoach(long user, Coaching.Config config) {
+        var background = coach.start(config);
+        long id = store.createCoach(user,config,background);
+        return view(user,id);
+    }
+
     private String projectPrompt(String text) {
         if (ai.configured()) {
             try {
@@ -74,14 +83,25 @@ public class InterviewService {
     public List<Card> history(long user) { return store.list(user).stream().map(this::card).toList(); }
 
     private Card card(Session s) {
-        return new Card(s.id(),s.direction(),s.difficulty(),s.stage(),s.plan().size(),
-                (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count(),
-                s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum(),
-                !s.background().project().isBlank(),s.createdAt(),s.finishedAt(),s.tailored(),s.guided());
+        var practice = s.background().coaching();
+        int answered = s.isCoaching() ? (practice.hasAnswer() ? 1 : 0)
+                : (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count();
+        int follows = s.isCoaching() ? Math.max(0,practice.answers().size()-1)
+                : s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum();
+        return new Card(s.id(),s.direction(),s.difficulty(),s.processing() ? "GRADING" : s.stage(),s.isCoaching() ? 1 : s.plan().size(),
+                answered,follows,!s.background().project().isBlank(),s.createdAt(),s.finishedAt(),
+                s.tailored(),s.guided(),s.kind(),s.followLimit());
     }
 
     public Screen view(long user,long id) {
         Session s = store.get(user,id,false);
+        if (s.isCoaching()) {
+            var practice = s.background().coaching();
+            String prompt = s.finished() ? "本次陪练已结束，你可以查看问答和复盘建议。" :
+                    s.processing() ? "回答已保存，正在准备反馈…" : practice.prompt();
+            return new Screen(card(s),s.roundId(),1,prompt,coach.title(s),practice.answers().size(),
+                    expired(s),practice.answers(),s.guided() && "COACH".equals(s.stage()) ? coach.hint(s) : "",null,practice.preset());
+        }
         Slot slot = s.current();
         String prompt = switch (s.stage()) {
             case "INTRO" -> INTRO;
@@ -100,7 +120,7 @@ public class InterviewService {
         String hint = s.guided() && "QUESTION".equals(s.stage()) ? bank.get(slot.questionId()).body().hint() : "";
         Entry feedback = s.guided() && "FEEDBACK".equals(s.stage()) ? entry(s, slot) : null;
         return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,slot.topic(),
-                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback);
+                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback,false);
     }
 
     private boolean expired(Session s) {
@@ -114,10 +134,17 @@ public class InterviewService {
             Session s = store.get(user,id,true);
             if (s.finished() || !s.roundId().equals(body.roundId().toString())) return null;
             if (s.processing()) {
-                if (expired(s)) saveGrade(s,null);
+                if (expired(s)) {
+                    if (s.isCoaching()) saveCoach(s,coach.next(s,false));
+                    else saveGrade(s,null);
+                }
                 return null;
             }
             if ("END".equals(body.action())) {
+                if (s.isCoaching() && s.background().coaching().hasAnswer()) {
+                    store.save(s,"COMMENTING",0,s.plan(),s.background());
+                    return store.get(user,id,false);
+                }
                 store.save(s,"FINISHED",s.positionNo(),s.plan(),s.background());
                 return null;
             }
@@ -134,8 +161,13 @@ public class InterviewService {
                     throw ApiException.bad("无效的作答操作");
                 BankValidator.text(body.text(),4000,"回答");
             }
-            var slot = s.current();
             var bg = s.background();
+            if (s.isCoaching()) {
+                var updated = bg.withCoaching(bg.coaching().answer(body,s.roundId()));
+                store.save(s,"GRADING",0,s.plan(),updated);
+                return store.get(user,id,false);
+            }
+            var slot = s.current();
             boolean intro = s.stage().equals("INTRO"), project = s.stage().equals("PROJECT");
             var follow = slot.follow();
             String prompt = intro ? INTRO : project ? bg.projectPrompt() :
@@ -157,7 +189,13 @@ public class InterviewService {
             return store.get(user,id,false);
         });
 
-        if (work!=null) {
+        if (work!=null && work.isCoaching()) {
+            var next = coach.next(work,true);
+            tx.executeWithoutResult(status -> {
+                Session current = store.get(user,id,true);
+                if (current.processing() && current.roundId().equals(work.roundId())) saveCoach(current,next);
+            });
+        } else if (work!=null) {
             Grade grade = tryGrade(work.current(),true);
             tx.executeWithoutResult(status -> {
                 Session current = store.get(user,id,true);
@@ -165,6 +203,25 @@ public class InterviewService {
             });
         }
         return view(user,id);
+    }
+
+    private void saveCoach(Session session, Coaching.State next) {
+        store.save(session,next.prompt().isBlank() ? "FINISHED" : "COACH",0,session.plan(),
+                session.background().withCoaching(next));
+    }
+
+    public Report retryCoach(long user, long id) {
+        var s = store.get(user,id,false);
+        if (!s.finished() || !s.isCoaching()) throw ApiException.bad("请选择已完成的专项陪练");
+        var state = s.background().coaching();
+        if (state.feedback() == null || !state.feedback().selfCheck()) return report(user,id);
+        var review = coach.review(s,true);
+        if (review.selfCheck()) throw ApiException.conflict("暂未获得可核对的点评，已保留问答与自查提纲");
+        tx.executeWithoutResult(status -> {
+            Session latest = store.get(user,id,true);
+            if (latest.roundId().equals(s.roundId())) saveCoach(latest,state.reviewed(review));
+        });
+        return report(user,id);
     }
 
     private Grade tryGrade(Slot slot, boolean live) {
@@ -282,6 +339,10 @@ public class InterviewService {
                 var s = store.get(user,card.id(),true);
                 if (s.background().project().isBlank()) continue;
                 if (s.processing() && !expired(s)) throw ApiException.conflict("面试正在处理回答，请稍后清理快照");
+                if (s.isCoaching()) {
+                    store.delete(user,s.id());
+                    continue;
+                }
                 store.save(s,s.stage().equals("PROJECT") ? "QUESTION" : s.stage(),s.positionNo(),s.plan(),
                         new Background("",null,"",null));
             }
