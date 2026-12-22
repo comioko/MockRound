@@ -18,6 +18,7 @@ export const router = createRouter({
     {path:"/reports", component:() => import("./views/Reports.vue"), meta:{title:"面试记录"}},
     {path:"/reports/:id", component:() => import("./views/Report.vue"), meta:{title:"面试报告"}},
     {path:"/profile", component:() => import("./views/Profile.vue"), meta:{title:"个人设置"}},
+    {path:"/admin", component:() => import("./views/Admin.vue"), meta:{title:"题库管理",admin:true}},
     {path:'/:pathMatch(.*)*', redirect:'/'}
   ]
 })
