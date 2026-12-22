@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { ArrowRight, AudioLines, ChartNoAxesColumn, Trash2, FileText } from '@lucide/vue'
 import { api, dateLabel, toast } from '../api'
-import type { Card } from '../interviews'
+import { interviewName, type Card } from '../interviews'
 
 const rows = ref<Card[]>([])
 const ready = ref(false)
@@ -53,9 +53,11 @@ function confirmRemoval(r: Card) {
               含项目经历
             </span>
           </div>
-          <h3>{{ r.direction }}面试</h3>
+          <h3>{{ interviewName(r) }}</h3>
           <p class="muted small">
-            {{ r.difficulty }}难度 · 已答 {{ r.answered }} / {{ r.count }} 道主问题 · {{ r.followUps }} 次追问
+            {{ r.kind === 'TECH' ? r.difficulty + '难度' : r.direction }} ·
+            {{ r.guided ? '辅导模式' : '模拟模式' }}{{ r.tailored ? ' · 岗位组卷' : '' }} · 已答
+            {{ r.answered }} / {{ r.count }} 道主问题 · {{ r.followUps }} 次追问
           </p>
         </div>
         <div class="row">

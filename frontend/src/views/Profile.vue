@@ -126,7 +126,7 @@ onMounted(load)
         </p>
         <label v-if="snapshots.length" class="row">
           <input type="checkbox" v-model="clear" />
-          一并清除上述场次的项目快照、自我介绍和项目问答。技术回答仍保留。
+          清除上述场次的项目快照、自我介绍和项目问答。含项目快照的独立陪练将整场删除，技术面试的技术回答仍保留。
         </label>
         <div class="row">
           <button class="secondary">取消</button>

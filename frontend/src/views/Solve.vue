@@ -147,6 +147,14 @@ function selectAnswer(a: Attempt) {
             {{ app.topicName(q.topicId) }} / {{ q.concept }}
             <span class="ml">{{ q.kind }} · v{{ selected?.question.revision || q.revision }}</span>
           </div>
+          <RouterLink
+            v-if="selected ? selected.originInterview : progress?.originInterview"
+            class="link"
+            :to="'/reports/' + (selected ? selected.originInterview : progress?.originInterview)"
+          >
+            回看来源面试报告
+            <ArrowRight />
+          </RouterLink>
           <h2 class="prompt">{{ selected?.question.prompt || q.prompt }}</h2>
           <template v-if="!selected">
             <div class="between">
