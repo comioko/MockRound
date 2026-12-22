@@ -54,7 +54,7 @@ function reset() {
   pending.value = false
 }
 watch([() => props.direction, () => props.difficulty], reset, { flush: 'sync' })
-watch(text, () => {
+watch([text, offline], () => {
   if (results.value || pending.value) reset()
 })
 onBeforeUnmount(() => request?.abort())
@@ -185,6 +185,7 @@ async function match() {
         </div>
       </div>
     </div>
+    <small v-if="picks.length" class="muted">更改方向或难度将清空已选考点。</small>
     <p class="small accent" aria-live="polite">已选 {{ picks.length }} / 10 个考点，每个考点抽 1 题</p>
   </section>
 </template>

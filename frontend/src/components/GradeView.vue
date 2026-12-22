@@ -24,7 +24,7 @@ const sources = (a: Source, b: Source | null) => (b ? [a, b] : [a])
           <CircleCheck v-if="m.status === '已覆盖'" :size="17" />
           <CircleHelp v-else :size="17" />
           {{ m.status }}
-          <span class="tag" v-if="m.turn > 0">追问 {{ m.turn }} 补充</span>
+          <span class="tag" v-if="m.turn > 0">引自追问 {{ m.turn }}</span>
         </span>
         <span class="muted">{{ m.status === '待核查' ? '暂不计分' : m.score + ' / ' + m.max }}</span>
       </div>

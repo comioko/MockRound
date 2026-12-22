@@ -85,7 +85,7 @@ public class InterviewService {
     private Card card(Session s) {
         var practice = s.background().coaching();
         int answered = s.isCoaching() ? (practice.hasAnswer() ? 1 : 0)
-                : (int)s.plan().stream().filter(a -> !a.turns().isEmpty()).count();
+                : (int)s.plan().stream().filter(a -> a.awaitingRepeat() || !a.turns().isEmpty()).count();
         int follows = s.isCoaching() ? Math.max(0,practice.answers().size()-1)
                 : s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum();
         return new Card(s.id(),s.direction(),s.difficulty(),s.processing() ? "GRADING" : s.stage(),s.isCoaching() ? 1 : s.plan().size(),
@@ -100,7 +100,7 @@ public class InterviewService {
             String prompt = s.finished() ? "本次陪练已结束，你可以查看问答和复盘建议。" :
                     s.processing() ? "回答已保存，正在准备反馈…" : practice.prompt();
             return new Screen(card(s),s.roundId(),1,prompt,coach.title(s),practice.answers().size(),
-                    expired(s),practice.answers(),s.guided() && "COACH".equals(s.stage()) ? coach.hint(s) : "",null,practice.preset());
+                    expired(s),practice.answers(),s.guided() && "COACH".equals(s.stage()) ? coach.hint(s) : "",null,practice.preset(),false);
         }
         Slot slot = s.current();
         String prompt = switch (s.stage()) {
@@ -120,7 +120,7 @@ public class InterviewService {
         String hint = s.guided() && "QUESTION".equals(s.stage()) ? bank.get(slot.questionId()).body().hint() : "";
         Entry feedback = s.guided() && "FEEDBACK".equals(s.stage()) ? entry(s, slot) : null;
         return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,slot.topic(),
-                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback,false);
+                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback,false,slot.awaitingRepeat());
     }
 
     private boolean expired(Session s) {
@@ -145,7 +145,9 @@ public class InterviewService {
                     store.save(s,"COMMENTING",0,s.plan(),s.background());
                     return store.get(user,id,false);
                 }
-                store.save(s,"FINISHED",s.positionNo(),s.plan(),s.background());
+                var plan = !s.isCoaching() && s.current().awaitingRepeat()
+                        ? replace(s,s.positionNo(),s.current().lastSubmitted()) : s.plan();
+                store.save(s,"FINISHED",s.positionNo(),plan,s.background());
                 return null;
             }
             if ("FEEDBACK".equals(s.stage()) && s.guided()) {
@@ -178,6 +180,10 @@ public class InterviewService {
                 var updated = new Background(bg.project(),intro ? answer : bg.intro(),bg.projectPrompt(),
                         project ? answer : bg.projectAnswer());
                 store.save(s,intro && !bg.project().isBlank() ? "PROJECT" : "QUESTION",s.positionNo(),s.plan(),updated);
+                return null;
+            }
+            if (skip && slot.awaitingRepeat()) {
+                advance(s,slot.lastSubmitted());
                 return null;
             }
             var updated = slot.add(answer, s.guided() && body.usedHint());

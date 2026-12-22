@@ -312,7 +312,8 @@ async function testMic() {
           文本模型尚未配置，已提交的回答会保留，接入后可在报告中重试评价。
         </p>
         <div class="between wrap small">
-          <span v-if="isTech">
+          <span v-if="job && !total" class="muted">请先匹配或手选至少一个考点</span>
+          <span v-else-if="isTech">
             本场 {{ total }} 道主问题{{ useProject ? ' ＋ 1 道项目题' : ''
             }}{{ total ? ' · 约 ' + (total * 3 + (useProject ? 2 : 0)) + ' 分钟' : '' }}
           </span>

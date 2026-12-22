@@ -24,6 +24,7 @@ import static org.mockito.Mockito.*;
 @EnabledIfEnvironmentVariable(named = "MOCKROUND_IT", matches = "true")
 class InterviewIntegrationTest {
     @Autowired InterviewService interviews;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
     @Autowired AccountMapper accounts;
     @Autowired BankService bank;
     @MockitoBean ModelClient model;
@@ -120,6 +121,45 @@ class InterviewIntegrationTest {
         assertThat(report.entries()).hasSize(1);
         assertThat(report.entries().getFirst().previous().getFirst().usedHint()).isTrue();
         assertThat(report.topics().getFirst().score()).isEqualTo(1);
+    }
+
+    @Test
+    void endingOrSkippingAnUnsubmittedRetryKeepsTheLastConfirmedGrade() {
+        var config = new Start("Java 后端","基础",1,0,"",List.of(1L),null,true);
+        var mark = new Decision(0,"已覆盖",1,"第一点",0,"原因",0,"");
+        when(model.request(anyString(),anyString(),any(),eq(Judgment.class),anyBoolean()))
+                .thenReturn(new Judgment(List.of(mark),"补充第二点"));
+        for (String exit : List.of("END", "SKIP")) {
+            var q = interviews.start(user,config);
+            long id = q.session().id();
+            var first = interviews.submit(user,id,respond(q,"第一点"));
+            var retry = action(first,"REPEAT");
+            assertThat(retry.awaitingRepeat()).isTrue();
+            assertThat(retry.session().answered()).isEqualTo(1);
+            action(retry,exit);
+            var report = interviews.report(user,id);
+            assertThat(report.entries().getFirst()).isEqualTo(first.feedback());
+            assertThat(report.topics().getFirst().score()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void sessionsWithoutTheNewJsonFieldsCanStillBeResumedAndReviewed() {
+        var start = interviews.start(user,basic);
+        long id = start.session().id();
+        db.sql("""
+                UPDATE interview SET
+                    plan=JSON_REMOVE(plan,'$[0].firstGrade','$[0].rehearsals','$[0].usedHint'),
+                    background=JSON_REMOVE(background,'$.coaching')
+                WHERE id=?
+                """).param(id).update();
+        var legacy = interviews.view(user,id);
+        assertThat(legacy.session().kind()).isEqualTo("TECH");
+        assertThat(legacy.session().guided()).isFalse();
+        assertThat(legacy.session().tailored()).isFalse();
+        var question = action(legacy,"SKIP");
+        action(question,"SKIP");
+        assertThat(interviews.report(user,id).entries().getFirst().previous()).isEmpty();
     }
 
     @Test

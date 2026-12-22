@@ -35,7 +35,7 @@ public final class Interview {
             return new Background(project, intro, projectPrompt, projectAnswer, state);
         }
     }
-    public record Rehearsal(List<Answer> answers, Grade grade, boolean usedHint) {}
+    public record Rehearsal(List<Answer> answers, Grade grade, boolean usedHint, Grade firstGrade) {}
     public record Previous(List<Answer> answers, Result result, boolean usedHint) {}
     public record Slot(long questionId, String topic, List<Answer> answers, Next follow, Grade grade,
                        boolean skipped, boolean done, boolean pending, Grade firstGrade, boolean usedHint,
@@ -59,8 +59,18 @@ public final class Interview {
         }
         public Slot repeat() {
             var earlier = new ArrayList<>(rehearsals);
-            earlier.add(new Rehearsal(answers, grade, usedHint));
+            earlier.add(new Rehearsal(answers, grade, usedHint, firstGrade));
             return new Slot(questionId, topic, List.of(), null, null, false, false, false, null, false, earlier);
+        }
+        public boolean awaitingRepeat() {
+            return answers.isEmpty() && !rehearsals.isEmpty();
+        }
+        /** Opening a retry is not a submission. Preserve the previous confirmed answer until then. */
+        public Slot lastSubmitted() {
+            if (!awaitingRepeat()) return this;
+            var last = rehearsals.getLast();
+            return new Slot(questionId, topic, last.answers(), null, last.grade(), false, true, last.grade() == null,
+                    last.firstGrade(), last.usedHint(), rehearsals.subList(0, rehearsals.size() - 1));
         }
         public List<Turn> turns() {
             return answers.stream().filter(a -> !a.skipped()).map(a -> new Turn(a.question(),a.text())).toList();
@@ -82,7 +92,7 @@ public final class Interview {
                        boolean guided, String kind, int followLimit) {}
     public record Screen(Card session, String roundId, int position, String prompt, String topic,
                          int followNumber, boolean recoverable, List<Answer> transcript, String hint, Entry feedback,
-                         boolean preset) {}
+                         boolean preset, boolean awaitingRepeat) {}
     public record Entry(Summary question, String topic, List<Answer> answers, String outcome,
                         Result result, Explanation explanation, String correction, Result initial,
                         boolean usedHint, List<Previous> previous) {}

@@ -28,6 +28,12 @@ const lost = ref(false)
 const showHint = ref(false)
 const coach = computed(() => !!screen.value?.session.kind && screen.value.session.kind !== 'TECH')
 const marker = 'mockround.unsent.' + id
+const hintMarker = 'mockround.hint.' + id
+function revealHint() {
+  if (!screen.value?.hint) return
+  showHint.value = true
+  sessionStorage.setItem(hintMarker, screen.value.roundId)
+}
 const answer = ref('')
 const voice = ref(sessionStorage.getItem(autoVoiceKey) !== 'off')
 const typed = ref(!voice.value)
@@ -99,13 +105,16 @@ function update(next: Screen) {
   if (!screen.value) sessionStorage.removeItem(marker)
   const changed = next.roundId !== screen.value?.roundId
   screen.value = next
+  if (changed) {
+    showHint.value = !!next.hint && sessionStorage.getItem(hintMarker) === next.roundId
+    if (!showHint.value) sessionStorage.removeItem(hintMarker)
+  }
   clearTimeout(timer)
   if (next.session.stage === 'GRADING') {
     if (!next.recoverable) timer = window.setTimeout(() => void sync().catch(notifyError), 2400)
     return
   }
   if (changed) {
-    showHint.value = false
     window.scrollTo({ top: 0 })
     answer.value = ''
     wasVoice.value = false
@@ -246,9 +255,12 @@ onBeforeUnmount(() => {
         <h2 aria-live="polite" class="room-question">
           {{ waiting ? '回答已提交，正在分析本轮内容…' : screen.prompt }}
         </h2>
+        <p v-if="screen.awaitingRepeat && !waiting" class="small muted preset-hint">
+          本次重答尚未提交，跳过或结束会保留上一份回答。
+        </p>
         <p v-if="screen.preset && !waiting && !finished" class="small muted preset-hint">本轮采用预设追问</p>
         <div class="room-hint stack-sm" v-if="screen.hint && !waiting">
-          <button class="link" v-if="!coach" @click="showHint = true" :disabled="showHint">
+          <button class="link" v-if="!coach" @click="revealHint" :disabled="showHint">
             {{ showHint ? '已查看提示' : '给我提示' }}
           </button>
           <p v-if="coach || showHint" class="notice">
@@ -341,7 +353,7 @@ onBeforeUnmount(() => {
           <div class="room-footer" v-if="!finished">
             <button class="more" :disabled="phase !== 'idle'" @click="send('SKIP')">
               <SkipForward :size="16" />
-              跳过本轮
+              {{ screen.awaitingRepeat ? '保留上次回答' : '跳过本轮' }}
             </button>
             <button class="more" :disabled="phase !== 'idle'" @click="endDialog?.showModal()">
               提前结束

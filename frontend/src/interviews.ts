@@ -74,6 +74,7 @@ export type CoachFeedback = {
 }
 export type Screen = {
   preset: boolean
+  awaitingRepeat: boolean
   hint: string
   feedback: Entry | null
   session: Card
