@@ -3,9 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { AudioPhase, Playback } from '../audio'
 import { speechMotion } from './speechMotion'
-import model from './interviewer.glb?url'
+import type { Interviewer } from './interviewers'
 
-export type HostState = { phase: AudioPhase | 'thinking'; playback?: Playback }
+export type HostState = { phase: AudioPhase | 'thinking'; playback?: Playback; host: Interviewer }
 
 function disposePortrait(root: Object3D) {
   root.traverse((obj) => {
@@ -18,13 +18,17 @@ function disposePortrait(root: Object3D) {
 // The GLB has a neck pivot named Head and named facial blend shapes. Keep rendering
 // separate from Vue's reactive updates and never drive the mouth from student audio.
 export async function attachPortrait(canvas: HTMLCanvasElement, state: HostState, signal: AbortSignal) {
-  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
-  if (!context || signal.aborted) return false
-  const response = await fetch(model, { signal })
+  if (signal.aborted) return false
+  const response = await fetch(state.host.model, { signal })
   if (!response.ok) throw new Error('面试官模型加载失败')
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   if (signal.aborted) {
+    disposePortrait(scene)
+    return false
+  }
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
+  if (!context) {
     disposePortrait(scene)
     return false
   }
@@ -121,6 +125,7 @@ export async function attachPortrait(canvas: HTMLCanvasElement, state: HostState
       observer.disconnect()
       disposePortrait(scene)
       renderer.dispose()
+      if (!context.isContextLost()) renderer.forceContextLoss()
     },
     { once: true }
   )

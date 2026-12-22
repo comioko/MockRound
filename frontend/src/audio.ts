@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { api, RequestError } from './api'
+import type { Interviewer } from './meeting/interviewers'
 
 export function encodeWav(chunks: Float32Array[], rate: number): Blob {
   const samples = new Float32Array(chunks.reduce((n, c) => n + c.length, 0))
@@ -57,7 +58,7 @@ export function useAudio() {
   let generation = 0
   let hasSignal = false
   // Only cache the most recent interviewer utterance for replay in this component.
-  let lastSpeech: { text: string; blob: Blob } | undefined
+  let lastSpeech: { text: string; interviewer?: Interviewer['id']; blob: Blob } | undefined
 
   function release() {
     if (timer) window.clearInterval(timer)
@@ -90,7 +91,7 @@ export function useAudio() {
     release()
     phase.value = 'idle'
   }
-  async function speak(text: string) {
+  async function speak(text: string, interviewer?: Interviewer['id']) {
     stop()
     const current = generation
     problem.value = ''
@@ -100,11 +101,11 @@ export function useAudio() {
     const timeout = window.setTimeout(() => controller.abort(), 10000)
     try {
       const data =
-        lastSpeech?.text === text
+        lastSpeech?.text === text && lastSpeech.interviewer === interviewer
           ? lastSpeech.blob
-          : await api<Blob>('/speech/speak', 'POST', { text }, controller.signal)
+          : await api<Blob>('/speech/speak', 'POST', { text, interviewer }, controller.signal)
       if (generation !== current) return
-      lastSpeech = { text, blob: data }
+      lastSpeech = { text, interviewer, blob: data }
       address = URL.createObjectURL(data)
       player = new Audio(address)
       player.onended = stop

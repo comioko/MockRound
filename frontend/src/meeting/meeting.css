@@ -227,6 +227,7 @@
   left: var(--inset);
   right: var(--inset);
   bottom: var(--inset);
+  max-height: calc(100% - 2 * var(--inset) - 42px);
   pointer-events: none;
   display: flex;
   align-items: flex-end;
@@ -238,12 +239,16 @@
   gap: 8px;
   align-items: center;
   max-width: min(88%, 900px);
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
   pointer-events: auto;
 }
 .camera-on .meeting-message {
   max-width: min(900px, calc(100% - 2 * var(--self-width) - 28px));
 }
 .subtitles {
+  flex-shrink: 0;
   padding: 12px 21px;
   align-items: flex-start;
   gap: 12px;

@@ -18,12 +18,14 @@ import {
 import { api, notifyError } from '../api'
 import GuidedFeedback from '../components/GuidedFeedback.vue'
 import MeetingRoom from '../meeting/MeetingRoom.vue'
+import { hostKey, interviewerFor } from '../meeting/interviewers'
 import { autoVoiceKey, interviewName, type Screen } from '../interviews'
 import { useAudio } from '../audio'
 import interviewer from '../assets/interviewer.svg?raw'
 
 const router = useRouter()
 const id = Number(useRoute().params.id)
+const host = interviewerFor(id)
 const screen = ref<Screen>()
 const lost = ref(false)
 const showHint = ref(false)
@@ -116,6 +118,7 @@ function update(next: Screen) {
     stop()
     answer.value = ''
     sessionStorage.removeItem(marker)
+    sessionStorage.removeItem(hostKey + '.' + id)
     void router.replace('/reports/' + id)
     return
   }
@@ -129,7 +132,8 @@ function update(next: Screen) {
     wasVoice.value = false
     problem.value = ''
     typed.value = !voice.value
-    if (voice.value && !next.feedback && !finished.value) void speak(next.prompt)
+    if (voice.value && !next.feedback && !finished.value)
+      void speak(next.prompt, next.session.guided ? undefined : host.id)
   }
 }
 async function send(action: 'ANSWER' | 'SKIP' | 'END' | 'RECOVER' | 'NEXT' | 'REPEAT') {
@@ -194,6 +198,7 @@ onBeforeUnmount(() => {
       v-else
       :screen="screen"
       :audio="audio"
+      :host="host"
       :voice="voice"
       :busy="busy"
       :lost="lost"

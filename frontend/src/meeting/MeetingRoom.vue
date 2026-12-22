@@ -30,10 +30,12 @@ import { api } from '../api'
 import { interviewName, kinds, type Screen, type Services } from '../interviews'
 import InterviewHost from './InterviewHost.vue'
 import { useCamera } from './camera'
+import type { Interviewer } from './interviewers'
 import './meeting.css'
 
 const props = defineProps<{
   screen: Screen
+  host: Interviewer
   audio: ReturnType<typeof useAudio>
   voice: boolean
   busy: boolean
@@ -62,6 +64,7 @@ const details = ref<HTMLDialogElement>()
 const endDialog = ref<HTMLDialogElement>()
 const editor = ref<HTMLTextAreaElement>()
 const prompt = ref<HTMLElement>()
+const clipped = ref(false)
 const elapsed = ref(0)
 let timer: number | undefined
 const playing = computed(() => phase.value === 'speaking' || phase.value === 'loading')
@@ -137,16 +140,24 @@ function end() {
 }
 function repeat() {
   if (playing.value) return stop()
-  void speak(props.screen.prompt)
+  void speak(props.screen.prompt, props.host.id)
 }
 watch(
   () => props.screen.roundId,
   () => {
     menu.value = false
     details.value?.close()
-    if (prompt.value) prompt.value.scrollTop = 0
   }
 )
+watch(prompt, (element, _, onCleanup) => {
+  clipped.value = false
+  if (!element) return
+  const observer = new ResizeObserver(() => {
+    clipped.value = element.scrollHeight > element.clientHeight + 1
+  })
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+})
 watch([problem, () => props.voice], () => {
   if (problem.value || !props.voice) captions.value = true
 })
@@ -231,11 +242,11 @@ onBeforeUnmount(() => {
       </div>
     </header>
     <div class="meeting-stage">
-      <InterviewHost :phase="phaseName" :playback="playback" />
+      <InterviewHost :host="host" :phase="phaseName" :playback="playback" />
       <div class="stage-top">
         <div class="nameplate">
           <AudioLines :class="{ talking: phase === 'speaking' }" />
-          <span>林老师</span>
+          <span>{{ host.name }}</span>
           <span class="host-role">AI 面试官</span>
         </div>
         <span class="call-progress">{{ progress }}</span>
@@ -254,10 +265,7 @@ onBeforeUnmount(() => {
             上次中断时这轮尚未提交，请重新作答。
           </p>
           <div v-if="waiting" class="call-notice" role="status">
-            <span v-if="busy">
-              <i class="thinking-dots"></i>
-              面试官正在整理你的回答…
-            </span>
+            <span v-if="busy">面试官正在整理你的回答…</span>
             <button v-else-if="screen.recoverable" @click="emit('send', 'RECOVER')">
               <RefreshCw />
               使用备用流程继续
@@ -274,7 +282,7 @@ onBeforeUnmount(() => {
                 {{ screen.prompt }}
               </h2>
               <button
-                v-if="screen.prompt.length > 65 || screen.prompt.includes('\n')"
+                v-if="clipped"
                 title="展开完整问题"
                 aria-label="展开完整问题"
                 @click="details?.showModal()"

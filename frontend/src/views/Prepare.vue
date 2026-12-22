@@ -19,6 +19,8 @@ import { api } from '../api'
 import { useApp } from '../store'
 import { useAudio } from '../audio'
 import JobPlan from '../components/JobPlan.vue'
+import HostPicker from '../meeting/HostPicker.vue'
+import { interviewerFor, hostKey } from '../meeting/interviewers'
 import {
   kinds,
   outlines,
@@ -36,7 +38,8 @@ import {
 const app = useApp()
 const router = useRouter()
 const query = useRoute().query
-const { phase, level, problem, speak, record, finish, stop } = useAudio()
+const { phase, level, problem, playback, speak, record, finish, stop } = useAudio()
+const host = ref(interviewerFor())
 const direction = app.directions.find((d) => d === query.direction) || app.direction
 const kind: Kind =
   typeof query.kind === 'string' && Object.hasOwn(kinds, query.kind) ? (query.kind as Kind) : 'TECH'
@@ -101,7 +104,15 @@ watch(job, () => {
   targets.value = []
   matching.value = false
 })
-watch(voice, stop)
+watch([voice, guided, host], () => {
+  stop()
+  problem.value = ''
+})
+watch(host, (value) => localStorage.setItem(hostKey, value.id))
+function previewVoice() {
+  if (phase.value !== 'idle') return stop()
+  void speak('你好，我是你的面试官。现在可以听清我的声音吗？', guided.value ? undefined : host.value.id)
+}
 onMounted(async () => {
   const [past, p, s] = await Promise.all([
     api<Card[]>('/interviews'),
@@ -134,6 +145,7 @@ async function launch() {
         })
       : await api<Screen>('/interviews/coaching', 'POST', { ...general, kind })
     sessionStorage.setItem(autoVoiceKey, voice.value ? 'on' : 'off')
+    if (!screen.session.guided) sessionStorage.setItem(hostKey + '.' + screen.session.id, host.value.id)
     await router.push('/interview/' + screen.session.id)
   } finally {
     busy.value = false
@@ -339,7 +351,14 @@ async function testMic() {
           <h3>设备检查</h3>
           <span class="tag" :class="{ green: voice }">{{ voice ? '语音模式' : '文字模式' }}</span>
         </div>
-        <img class="device-orb" v-if="app.sky" src="../assets/sky-mentor.svg" alt="" />
+        <HostPicker
+          v-if="!guided"
+          v-model="host"
+          :phase="phase"
+          :playback="playback"
+          :disabled="busy || phase === 'recording' || phase === 'permission' || phase === 'transcribing'"
+        />
+        <img class="device-orb" v-else-if="app.sky" src="../assets/sky-mentor.svg" alt="" />
         <img class="device-orb" v-else src="../assets/aurora.svg" alt="" />
         <div class="segmented">
           <button @click="voice = true" :disabled="!services?.speech" :class="{ active: voice }">
@@ -355,7 +374,7 @@ async function testMic() {
           <button
             class="secondary"
             :disabled="!['idle', 'speaking', 'loading'].includes(phase)"
-            @click="phase === 'idle' ? speak('你好，我是你的面试官。现在可以听清我的声音吗？') : stop()"
+            @click="previewVoice"
           >
             <Volume2 />
             {{ phase === 'loading' ? '取消加载' : phase === 'speaking' ? '停止播放' : '试播面试官声音' }}
