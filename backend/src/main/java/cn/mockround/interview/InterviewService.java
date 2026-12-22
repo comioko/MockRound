@@ -286,12 +286,13 @@ public class InterviewService {
                 slot.pending() ? "待评价" : "已作答";
         boolean old = s.finished() && bank.beforeCorrection(q,s.finishedAt());
         var result = grading.display(q,slot.grade(),old);
-        var initial = slot.answers().size() == 1 ? result : grading.display(q,slot.firstGrade(),old);
+        var initialGrade = slot.firstGrade() == null ? slot.retrospective() : slot.firstGrade();
+        var initial = slot.turns().size() == 1 ? result : grading.display(q,initialGrade,old);
         var earlier = slot.rehearsals().stream().map(r ->
                 new Previous(r.answers(),grading.display(q,r.grade(),old),r.usedHint())).toList();
         String correction = "DISABLED".equals(q.state()) ? q.reviewNote() : "";
         return new Entry(q.summary(),slot.topic(),slot.answers(),outcome,result,
-                slot.answers().isEmpty() ? null : bank.explain(q), correction,initial,slot.usedHint(),earlier);
+                slot.answers().isEmpty() ? null : bank.explain(q), correction,initial,slot.usedHint(),earlier,slot.retrospective() != null);
     }
 
     public Report report(long user,long id) {
@@ -322,6 +323,28 @@ public class InterviewService {
             if (!latest.plan().get(index).pending()) return;
             var replacement = slot.assessed(grade,null);
             store.save(latest,"FINISHED",latest.positionNo(),replace(latest,index,replacement),latest.background());
+        });
+        return report(user,id);
+    }
+
+    /** Assess only the original answer, never showing the model the follow-ups or the final score. */
+    public Report retryInitial(long user, long id, int index) {
+        Session s = store.get(user,id,false);
+        if (!s.finished() || index < 0 || index >= s.plan().size()) throw ApiException.bad("请选择已结束的面试题");
+        Slot slot = s.plan().get(index);
+        if (slot.firstGrade() != null || slot.retrospective() != null) return report(user,id);
+        if (slot.turns().size() < 2 || slot.pending() || slot.grade() == null)
+            throw ApiException.bad("请先完成含补答的最终评价");
+        var question = bank.get(slot.questionId());
+        Grade initial = grading.evaluate(question,List.of(slot.turns().getFirst()),false,true);
+        if (initial.items().stream().allMatch(m -> "待核查".equals(m.status())))
+            throw ApiException.conflict("未获得有效的初答评价，已保留最终评分");
+        tx.executeWithoutResult(status -> {
+            Session latest = store.get(user,id,true);
+            Slot current = latest.plan().get(index);
+            if (current.firstGrade() != null || current.retrospective() != null) return;
+            store.save(latest,"FINISHED",latest.positionNo(),
+                    replace(latest,index,current.withRetrospective(initial)),latest.background());
         });
         return report(user,id);
     }

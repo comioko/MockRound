@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { coverage, studyPlan } from '../src/review'
+import { coverage, studyPlan, canCompareScores } from '../src/review'
 import type { Entry } from '../src/interviews'
 import type { Mark, Grade } from '../src/types'
 
@@ -36,4 +36,17 @@ test('优先复习错误，排除待评和待核查', () => {
   expect(plan.focus?.entry).toBe(4)
   expect(plan.buckets.find((x) => x.key === 'weak')?.items).toHaveLength(2)
   expect(plan.buckets.find((x) => x.key === 'later')?.items).toHaveLength(1)
+})
+
+test('仅实际补答且两次评分范围一致时对比初答分和最终分', () => {
+  const entry = example(mark('已覆盖', 1), mark('未提及'))
+  const text = { skipped: false } as Entry['answers'][number]
+  entry.answers = [text]
+  expect(canCompareScores(entry)).toBe(false)
+  entry.answers.push({ ...text, skipped: true })
+  expect(canCompareScores(entry)).toBe(false)
+  entry.answers[1] = text
+  expect(canCompareScores(entry)).toBe(true)
+  entry.initial = grade(mark('待核查'))
+  expect(canCompareScores(entry)).toBe(false)
 })

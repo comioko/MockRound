@@ -88,6 +88,7 @@ export type Screen = {
 }
 export type Entry = {
   initial: Grade | null
+  initialRetried: boolean
   usedHint: boolean
   previous: { answers: Answer[]; result: Grade | null; usedHint: boolean }[]
   question: Question

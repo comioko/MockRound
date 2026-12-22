@@ -34,7 +34,7 @@ public class ModelClient {
             regular = interactive = null;
         } else {
             regular = build(endpoint, key, model, 65);
-            interactive = build(endpoint, key, model, 14);
+            interactive = build(endpoint, key, model, 22);
         }
     }
 

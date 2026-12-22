@@ -48,6 +48,11 @@ public class InterviewController {
     @PostMapping("/{id}/retry/{index}")
     Report retry(@PathVariable long id, @PathVariable int index) { return interviews.retry(Current.id(),id,index); }
 
+    @PostMapping("/{id}/retry-initial/{index}")
+    Report retryInitial(@PathVariable long id, @PathVariable int index) {
+        return interviews.retryInitial(Current.id(),id,index);
+    }
+
     @PostMapping("/{id}/review/{index}")
     Summary assign(@PathVariable long id,@PathVariable int index) { return interviews.assign(Current.id(),id,index); }
 

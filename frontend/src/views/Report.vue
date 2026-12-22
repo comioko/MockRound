@@ -5,7 +5,7 @@ import { ArrowRight, AudioLines, ChevronLeft, RefreshCw, ListPlus } from '@lucid
 import { api, dateLabel, toast } from '../api'
 import { useApp } from '../store'
 import { interviewName, preparationLink, type Report, type Answer } from '../interviews'
-import { nextPractice } from '../review'
+import { nextPractice, canCompareScores } from '../review'
 import ReportHighlights from '../components/ReportHighlights.vue'
 import Rehearsals from '../components/Rehearsals.vue'
 import CoachReport from '../components/CoachReport.vue'
@@ -22,18 +22,8 @@ const active = ref(0)
 const entry = computed(() => report.value?.entries[active.value])
 const assigning = ref(false)
 const practice = computed(() => entry.value && nextPractice(entry.value, app.questions))
-const comparable = computed(() => {
-  const row = entry.value
-  if (
-    !row?.initial?.max ||
-    !row.result?.max ||
-    row.answers.length < 2 ||
-    row.answers.slice(1).every((a) => a.skipped)
-  )
-    return false
-  const result = row.result
-  return row.initial.items.every((m, i) => (m.status === '待核查') === (result.items[i]?.status === '待核查'))
-})
+const hasSupplement = computed(() => entry.value?.answers.slice(1).some((a) => !a.skipped))
+const comparable = computed(() => canCompareScores(entry.value))
 const intro = computed(() =>
   [report.value?.background.intro, report.value?.background.projectAnswer].filter((x): x is Answer => !!x)
 )
@@ -59,11 +49,15 @@ function pick(i: number, scroll = false) {
   active.value = i
   if (scroll || window.innerWidth < 851) panel.value?.scrollIntoView({ behavior: 'smooth' })
 }
-async function retry() {
+async function retry(initial = false) {
+  if (retrying.value >= 0) return
   const index = active.value
   retrying.value = index
   try {
-    report.value = await api<Report>('/interviews/' + id + '/retry/' + index, 'POST')
+    report.value = await api<Report>(
+      '/interviews/' + id + (initial ? '/retry-initial/' : '/retry/') + index,
+      'POST'
+    )
   } finally {
     retrying.value = -1
   }
@@ -186,6 +180,16 @@ onMounted(async () => {
                 <span class="tag green">补答后 {{ entry.result?.score }} / {{ entry.result?.max }}</span>
                 最终只计一次
               </div>
+              <p v-if="entry.initialRetried" class="small muted">
+                初答分来自面试结束后的单独补评，未使用追问或补答内容。
+              </p>
+              <div v-else-if="hasSupplement && entry.result && !entry.initial" class="notice stack-sm">
+                <p>本题缺少初答评分。可让模型只评估第一轮回答，补充前后对照，最终得分保持不变。</p>
+                <button class="secondary" @click="retry(true)" :disabled="retrying >= 0">
+                  <RefreshCw />
+                  {{ retrying === active ? '正在补评…' : '补评初答' }}
+                </button>
+              </div>
               <p v-if="entry.correction" class="warning">题目更新说明 · {{ entry.correction }}</p>
               <div v-for="(a, n) in entry.answers" :key="a.roundId" class="stack-sm">
                 <h4 v-if="n" class="accent">追问 {{ n }} · {{ a.question }}</h4>
@@ -200,7 +204,7 @@ onMounted(async () => {
               <p class="muted" v-if="entry.outcome === '未考查'">本场提前结束，这道题未进入得分统计。</p>
               <div v-if="entry.outcome === '待评价'" class="stack-sm">
                 <p class="muted">回答已保存，尚未取得有效评分。此题暂不计入得分率。</p>
-                <button class="secondary" @click="retry" :disabled="retrying >= 0">
+                <button class="secondary" @click="retry()" :disabled="retrying >= 0">
                   <RefreshCw />
                   {{ retrying === active ? '重新评价中…' : '重新评价' }}
                 </button>

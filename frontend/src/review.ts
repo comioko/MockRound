@@ -19,6 +19,18 @@ export function coverage(e: Entry, m: Mark): Category {
   return !original && m.turn === 0 ? 'first' : 'uncertain'
 }
 
+export function canCompareScores(row?: Entry) {
+  if (!row?.initial?.max || !row.result?.max || !row.answers.slice(1).some((a) => !a.skipped)) return false
+  const result = row.result
+  return (
+    row.initial.items.length === result.items.length &&
+    row.initial.items.every((m, i) => {
+      const final = result.items[i]
+      return m.index === final.index && (m.status === '待核查') === (final.status === '待核查')
+    })
+  )
+}
+
 export function studyPlan(entries: Entry[]) {
   const points: Point[] = []
   for (const [entry, e] of entries.entries()) {

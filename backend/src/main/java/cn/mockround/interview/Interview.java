@@ -39,28 +39,28 @@ public final class Interview {
     public record Previous(List<Answer> answers, Result result, boolean usedHint) {}
     public record Slot(long questionId, String topic, List<Answer> answers, Next follow, Grade grade,
                        boolean skipped, boolean done, boolean pending, Grade firstGrade, boolean usedHint,
-                       List<Rehearsal> rehearsals) {
+                       List<Rehearsal> rehearsals, Grade retrospective) {
         public Slot {
             // Sessions created before guided practice have no rehearsal field.
             rehearsals = rehearsals == null ? List.of() : List.copyOf(rehearsals);
         }
         public static Slot question(long id, String topic) {
-            return new Slot(id, topic, List.of(), null, null, false, false, false, null, false, List.of());
+            return new Slot(id, topic, List.of(), null, null, false, false, false, null, false, List.of(), null);
         }
         public Slot add(Answer a, boolean hint) {
             var updated = new ArrayList<>(answers);
             updated.add(a);
             return new Slot(questionId, topic, updated, null, grade, a.skipped() && answers.isEmpty(), a.skipped(),
-                    !a.skipped() || pending, answers.size() == 1 ? grade : firstGrade, usedHint || hint, rehearsals);
+                    !a.skipped() || pending, answers.size() == 1 ? grade : firstGrade, usedHint || hint, rehearsals, null);
         }
         public Slot assessed(Grade result, Next next) {
             return new Slot(questionId, topic, answers, next, result, false, next == null, result == null,
-                    firstGrade, usedHint, rehearsals);
+                    firstGrade, usedHint, rehearsals, retrospective);
         }
         public Slot repeat() {
             var earlier = new ArrayList<>(rehearsals);
             earlier.add(new Rehearsal(answers, grade, usedHint, firstGrade));
-            return new Slot(questionId, topic, List.of(), null, null, false, false, false, null, false, earlier);
+            return new Slot(questionId, topic, List.of(), null, null, false, false, false, null, false, earlier, null);
         }
         public boolean awaitingRepeat() {
             return answers.isEmpty() && !rehearsals.isEmpty();
@@ -70,7 +70,11 @@ public final class Interview {
             if (!awaitingRepeat()) return this;
             var last = rehearsals.getLast();
             return new Slot(questionId, topic, last.answers(), null, last.grade(), false, true, last.grade() == null,
-                    last.firstGrade(), last.usedHint(), rehearsals.subList(0, rehearsals.size() - 1));
+                    last.firstGrade(), last.usedHint(), rehearsals.subList(0, rehearsals.size() - 1), null);
+        }
+        public Slot withRetrospective(Grade initial) {
+            return new Slot(questionId, topic, answers, follow, grade, skipped, done, pending,
+                    firstGrade, usedHint, rehearsals, initial);
         }
         public List<Turn> turns() {
             return answers.stream().filter(a -> !a.skipped()).map(a -> new Turn(a.question(),a.text())).toList();
@@ -95,7 +99,7 @@ public final class Interview {
                          boolean preset, boolean awaitingRepeat) {}
     public record Entry(Summary question, String topic, List<Answer> answers, String outcome,
                         Result result, Explanation explanation, String correction, Result initial,
-                        boolean usedHint, List<Previous> previous) {}
+                        boolean usedHint, List<Previous> previous, boolean initialRetried) {}
     public record TopicScore(String name, double score, double max, int assessed, int applicable) {}
     public record Report(Card session, Background background, List<Entry> entries, List<TopicScore> topics) {}
 

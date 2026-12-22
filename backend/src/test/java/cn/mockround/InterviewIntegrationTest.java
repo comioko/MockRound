@@ -149,7 +149,7 @@ class InterviewIntegrationTest {
         long id = start.session().id();
         db.sql("""
                 UPDATE interview SET
-                    plan=JSON_REMOVE(plan,'$[0].firstGrade','$[0].rehearsals','$[0].usedHint'),
+                    plan=JSON_REMOVE(plan,'$[0].retrospective','$[0].firstGrade','$[0].rehearsals','$[0].usedHint'),
                     background=JSON_REMOVE(background,'$.coaching')
                 WHERE id=?
                 """).param(id).update();
@@ -176,6 +176,37 @@ class InterviewIntegrationTest {
         assertThat(report.background().project()).isBlank();
         assertThat(report.entries()).extracting(Entry::outcome).containsExactly("已跳过","未考查","未考查");
         assertThat(report.topics()).allMatch(t -> t.max()==0);
+    }
+
+    @Test
+    void aTimedOutInitialGradeCanBeRecoveredWithoutShowingTheSupplementOrReplacingTheTotal() {
+        var first = new Decision(0,"已覆盖",1,"第一点",0,"原因",0,"");
+        var later = new Decision(1,"已覆盖",1,"补充内容",1,"补充后覆盖",0,"");
+        var missing = new Decision(1,"未提及",0,"",-1,"没有说明",0,"");
+        when(model.request(anyString(),anyString(),any(),eq(Judgment.class),anyBoolean()))
+                .thenThrow(ApiException.bad("初答超时"))
+                .thenReturn(new Judgment(List.of(first,later),"最终建议"))
+                .thenAnswer(invocation -> {
+                    Map<?,?> payload = invocation.getArgument(2);
+                    assertThat(payload.get("turns")).isEqualTo(List.of(new Turn(payload.get("prompt").toString(),"第一点")));
+                    return new Judgment(List.of(first,missing),"初答建议");
+                });
+        var question = action(interviews.start(user,basic),"SKIP");
+        long id = question.session().id();
+        var follow = interviews.submit(user,id,respond(question,"第一点"));
+        assertThatThrownBy(() -> interviews.retryInitial(user,id,0)).isInstanceOf(ApiException.class);
+        interviews.submit(user,id,respond(follow,"补充内容"));
+        var before = interviews.report(user,id);
+        assertThat(before.entries().getFirst().initial()).isNull();
+        assertThatThrownBy(() -> interviews.retryInitial(user+9999,id,0)).isInstanceOf(ApiException.class);
+        var recovered = interviews.retryInitial(user,id,0);
+        assertThat(recovered.topics()).isEqualTo(before.topics());
+        var entry = recovered.entries().getFirst();
+        assertThat(entry.result()).isEqualTo(before.entries().getFirst().result());
+        assertThat(entry.initial().score()).isEqualTo(1);
+        assertThat(entry.initialRetried()).isTrue();
+        assertThat(interviews.retryInitial(user,id,0)).isEqualTo(recovered);
+        verify(model,times(3)).request(anyString(),anyString(),any(),eq(Judgment.class),anyBoolean());
     }
 
     @Test
