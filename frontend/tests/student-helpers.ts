@@ -1,5 +1,19 @@
 import { expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import type { Catalog } from '../src/types'
+
+export async function readCatalog(page: Page): Promise<Catalog> {
+  const response = await page.request.get('/api/catalog')
+  expect(response.ok()).toBe(true)
+  return response.json()
+}
+
+export function directionQuestionCount(catalog: Catalog, direction: string) {
+  const topics = new Set(
+    catalog.topics.filter((t) => t.directions.split(',').includes(direction)).map((t) => t.id)
+  )
+  return catalog.questions.filter((q) => topics.has(q.topicId)).length
+}
 
 export async function register(page: Page) {
   const name = 'e2e_' + randomUUID().slice(0, 8)
@@ -28,11 +42,11 @@ export async function boundaryQuestion(page: Page, follow: number, guided: boole
   await expect(page.getByLabel('求职方向')).toHaveValue('软件测试')
   await expect(page.getByLabel('主问题数量')).toHaveValue('2')
   await page.getByLabel('面试难度').selectOption('基础')
-  await page.getByLabel('主问题数量').selectOption('1')
   await page.getByLabel('每题追问上限').selectOption(String(follow))
-  await page.getByRole('button', { name: /限定知识分类/ }).click()
-  await page.getByRole('checkbox', { name: '软件测试' }).check()
-  await expect(page.getByText('可用 1 题')).toBeVisible()
+  await page.getByRole('button', { name: '按岗位组卷', exact: true }).click()
+  await page.getByRole('button', { name: '手动选择考点', exact: true }).click()
+  await page.getByRole('button', { name: '输入边界', exact: true }).click()
+  await expect(page.getByText('已选 1 / 10 个考点，每个考点抽 1 题')).toBeVisible()
   await page.getByRole('button', { name: '开始文字面试' }).click()
   if (!guided) await page.getByRole('button', { name: '跳过本轮' }).click()
   await expect(page.locator('.room-question')).toContainText('借用接口')

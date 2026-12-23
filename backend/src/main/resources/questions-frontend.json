@@ -1,0 +1,1172 @@
+[
+  {
+    "key": "FE01",
+    "topic": "JavaScript",
+    "title": "MDN · 任务与微任务（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model",
+    "inspiration": [],
+    "concept": "任务与微任务顺序",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "校园商品页在浏览器主线程的一次脚本任务中执行：console.log(\"开始\"); setTimeout(() => console.log(\"刷新\"), 0); Promise.resolve().then(() => console.log(\"缓存\")); console.log(\"结束\"); 假设没有其他任务干扰，四次输出的先后顺序是什么？为什么 0 毫秒定时器没有先运行？",
+    "hint": "先区分当前同步脚本、Promise 回调和定时器回调所属的执行时机。",
+    "points": [
+      {
+        "answer": "输出依次为“开始、结束、缓存、刷新”。",
+        "mistake": "输出依次为“开始、刷新、缓存、结束”。",
+        "followUp": "同步脚本执行完以后，两个回调谁先输出？",
+        "clarify": "定时器延迟为 0，是否就能打断当前脚本？"
+      },
+      {
+        "answer": "当前同步任务先执行完；已入队的 Promise 微任务在下一次定时器任务前处理，0 毫秒只表示定时器延迟门槛，不保证立即执行。",
+        "mistake": "Promise.then 会同步执行，0 毫秒定时器也会立即打断当前代码。",
+        "followUp": "Promise 回调和定时器回调分别在哪个阶段执行？",
+        "clarify": "Promise 已经兑现时，then 回调会在下一行同步代码之前执行吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "我会先看到开始和结束，接着是缓存，最后刷新。脚本先跑完，再清微任务队列，定时器回调是后面的任务；传零也不能抢到当前脚本前面。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "输出与运行至完成、微任务优先关系均说明。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "输出是开始、结束、缓存、刷新。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "顺序正确，但尚未解释调度原因。",
+        "next": "为什么 Promise 回调会先于定时器回调执行？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "零毫秒立即执行，因此开始后就是刷新，再是缓存，最后才结束。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "顺序和定时器是否打断同步任务的判断均错误。",
+        "next": "定时器为 0 时可以中断当前同步代码吗？"
+      }
+    ]
+  },
+  {
+    "key": "FE02",
+    "topic": "JavaScript",
+    "title": "MDN · 微任务队列的处理（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model",
+    "inspiration": [],
+    "concept": "任务与微任务顺序",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "浏览器中，某次按钮点击的处理函数执行：console.log(\"提交\"); Promise.resolve().then(() => { console.log(\"校验\"); queueMicrotask(() => console.log(\"收尾\")); }); setTimeout(() => console.log(\"提示\"), 0); console.log(\"返回\"); 没有其他任务干扰时，输出顺序是什么？新加入的“收尾”是否会排在“提示”后面？",
+    "hint": "考虑同步处理结束后，微任务执行过程中继续加入的微任务是否会在下一任务前处理。",
+    "points": [
+      {
+        "answer": "输出依次为“提交、返回、校验、收尾、提示”。",
+        "mistake": "输出依次为“提交、返回、校验、提示、收尾”。",
+        "followUp": "校验回调里新加入的收尾与定时器提示，谁先执行？",
+        "clarify": "微任务是在只执行一条后就切到定时器吗？"
+      },
+      {
+        "answer": "同步处理先完成，随后微任务队列持续处理到清空；校验中加入的收尾微任务也先于后续定时器任务执行。",
+        "mistake": "每轮只执行一个微任务，后续新增微任务必须让定时器先执行。",
+        "followUp": "微任务执行时新增的微任务，在什么条件下才会让出给下一任务？",
+        "clarify": "刚加入微任务队列的收尾，为什么需要先等定时器？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "提交和返回先输出，然后校验。校验又放进一个收尾微任务，队列还没清空，所以收尾也会先执行，最后才轮到提示。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "给出完整顺序，解释新增微任务在队列清空前执行。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "提交、返回、校验、收尾、提示。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "完整顺序正确，未说明队列清空规则。",
+        "next": "为什么新加入的收尾仍早于定时器？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "应该是提交、返回、校验、提示、收尾，因为每轮只允许一个微任务。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "输出与微任务清空规则均错误。",
+        "next": "微任务执行期间又加入的任务会怎样处理？"
+      }
+    ]
+  },
+  {
+    "key": "FE03",
+    "topic": "JavaScript",
+    "title": "MDN · 闭包与独立词法环境（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures",
+    "inspiration": [],
+    "concept": "闭包中的状态",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "为每个商品卡片生成点击计数器：function makeCounter() { let n = 0; return () => ++n; } const a = makeCounter(); const b = makeCounter(); 依次调用 a()、a()、b()，各返回什么？为什么 makeCounter 已经返回了，仍能记住计数？",
+    "hint": "把一次函数调用创建的局部状态，与返回函数捕获的词法环境联系起来。",
+    "points": [
+      {
+        "answer": "三个返回值依次为 1、2、1；a 和 b 来自不同调用，计数互不共享。",
+        "mistake": "三个返回值是 1、2、3，所有返回函数共享一个 n。",
+        "followUp": "第三次调用 b 时使用的是哪一次创建的计数？",
+        "clarify": "同一个函数定义被调用两次，会共用同一个局部 n 吗？"
+      },
+      {
+        "answer": "返回函数形成闭包，仍可访问创建时的词法环境，持有的局部 n 会在后续调用间保留。",
+        "mistake": "外部函数返回后局部变量必须被立即删除，计数是 JavaScript 自动恢复的全局变量。",
+        "followUp": "外部函数结束后，返回函数为什么还能读取并修改 n？",
+        "clarify": "这里的 n 在哪个作用域声明，是全局变量吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "a 连着调用得到一和二，b 第一次还是一。两次 makeCounter 各建了一份 n，返回的函数通过闭包继续引用自己的那份状态，所以外层返回也不影响后续累加。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "独立实例结果和闭包状态保留均说明。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "a 两次是 1、2，b 是 1，两个计数器互不影响。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "结果及独立性正确，未解释状态为什么仍可访问。",
+        "next": "外部函数返回后，n 为什么没有丢失？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "是 1、2、3，n 会自动变成全局变量，所有卡片都用它。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误地认为计数共享且变量自动全局化。",
+        "next": "两次调用各自声明的 n，为什么会是同一份？"
+      }
+    ]
+  },
+  {
+    "key": "FE04",
+    "topic": "JavaScript",
+    "title": "MDN · 闭包与词法环境（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures",
+    "inspiration": [],
+    "concept": "闭包中的状态",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "校园活动页使用 function quota(start) { let left = start; return () => --left; } 创建报名名额计数器。const music = quota(3); const sport = quota(5); 依次调用 music()、sport()、music()，各返回什么？两个活动的 left 是否共用，外部函数返回后状态又为何仍在？",
+    "hint": "分别记录两次 quota 调用产生的 left，再看每个返回函数引用哪一份。",
+    "points": [
+      {
+        "answer": "返回值依次为 2、4、1；music 与 sport 各自维护独立的 left。",
+        "mistake": "返回值依次为 4、3、2，因为最后一次 quota 覆盖了所有活动的 left。",
+        "followUp": "第二次调用 music 应接着哪一份剩余名额递减？",
+        "clarify": "新建 sport 会覆盖另一次调用中的局部 left 吗？"
+      },
+      {
+        "answer": "每个返回函数通过闭包引用各自创建时的词法环境，因此外部调用结束后仍可保留并更新对应的局部状态。",
+        "mistake": "只要 quota 返回，left 就消失，下一次调用只能重新使用参数初值。",
+        "followUp": "同一个活动第二次调用为什么能够接着上次状态运行？",
+        "clarify": "如果 left 每次都重新初始化，music 第二次还会得到 1 吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "音乐先从三减到二，运动从五减到四，音乐再从二减到一。两个函数分别闭包住各自的 left，状态随各自的环境保留，没有被另一个活动覆盖。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "独立状态、输出和闭包原因均完整。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "依次是 2、4、1，两个活动的计数互不共享。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "结果正确，未解释外部返回后的状态保留。",
+        "next": "返回的函数如何继续访问原来的 left？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "返回 4、3、2，后一次 quota 的参数会把前一个活动计数一并改掉；函数结束后所有 left 都由全局变量接管。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误认局部状态共享并自动全局化。",
+        "next": "参数属于一次调用还是整个函数的所有调用？"
+      }
+    ]
+  },
+  {
+    "key": "FE05",
+    "topic": "JavaScript",
+    "title": "MDN · 对象展开与浅拷贝（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax",
+    "inspiration": [],
+    "concept": "浅拷贝与嵌套引用",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "商品编辑页使用普通 JavaScript 对象：const original = { title: \"旧书\", seller: { name: \"小李\" } }; const draft = { ...original }; draft.title = \"新标题\"; draft.seller.name = \"小王\"; 此后 original.title 和 original.seller.name 各是什么？如何只让草稿改卖家姓名而不影响原对象？",
+    "hint": "区分第一层属性值的复制与嵌套对象引用的复制。",
+    "points": [
+      {
+        "answer": "original.title 仍为“旧书”，original.seller.name 变为“小王”。",
+        "mistake": "原对象的两个属性都保持不变，因为展开运算进行了深拷贝。",
+        "followUp": "原对象的普通字符串属性和嵌套对象属性分别会不会受影响？",
+        "clarify": "draft.seller 与 original.seller 指向的是不同对象吗？"
+      },
+      {
+        "answer": "对象展开只浅拷贝一层，seller 引用仍共享；创建草稿时再复制 seller，例如 { ...original, seller: { ...original.seller } }，即可隔离本题的姓名修改。",
+        "mistake": "只要再执行一次 draft = { ...draft } 就能复制 seller 内部对象并隔离姓名修改。",
+        "followUp": "本题需要额外复制哪一层对象来隔离姓名修改？",
+        "clarify": "再次只展开最外层，seller 的引用会改变吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "标题还是旧书，卖家姓名却已经成了小王。展开只复制最外层，seller 还是同一个对象；新草稿里还要写 seller: {...original.seller}，这次姓名编辑才不会串过去。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "结果、共享引用与针对性的复制方式均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "原来的标题是旧书，卖家姓名是小王。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "结果正确，尚未解释或给出隔离方式。",
+        "next": "怎样复制草稿才能隔离 seller.name 的编辑？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "还是旧书和小李，展开会完整复制所有嵌套层，所以不需要再处理。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误认为对象展开是深拷贝。",
+        "next": "两份对象中的 seller 引用是否相等？"
+      }
+    ]
+  },
+  {
+    "key": "FE06",
+    "topic": "JavaScript",
+    "title": "MDN · 数组展开与浅拷贝（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax",
+    "inspiration": [],
+    "concept": "浅拷贝与嵌套引用",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "收藏列表是 const saved = [{ id: 1, selected: false }]; const working = [...saved]; 随后执行 working.push({ id: 2, selected: false }); working[0].selected = true; 此时 saved.length 与 saved[0].selected 分别是多少？如果每个元素仅含这种基本类型字段，怎样创建可独立编辑的 working？",
+    "hint": "数组本身与数组里的对象分别是否被复制？题目限定了元素字段的层数。",
+    "points": [
+      {
+        "answer": "saved.length 仍为 1，但 saved[0].selected 变为 true。",
+        "mistake": "saved.length 变为 2，而 saved[0].selected 不变，因为只有数组容器共享。",
+        "followUp": "向 working 追加元素和修改原有元素对象，影响有什么区别？",
+        "clarify": "working 和 saved 是同一个数组吗？原有元素又是同一个对象吗？"
+      },
+      {
+        "answer": "数组展开只复制数组容器，已有元素对象仍共享；本题可用 saved.map(item => ({ ...item })) 逐个复制元素，隔离这些基本类型字段的编辑。",
+        "mistake": "用 [...saved] 会递归复制每个元素，已经足以隔离 selected 的修改。",
+        "followUp": "既要新数组又要新元素对象，应怎样创建副本？",
+        "clarify": "数组展开会自动递归复制元素对象吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "原数组长度是一，里面第一项的 selected 成了 true。push 只作用在新数组，但第一项还是共享对象。这里元素没有更深层对象，可以 map 一下，每项用对象展开复制，再编辑副本。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "区分容器和元素引用，并给出符合题设的隔离方式。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "saved 的长度是 1，第一项 selected 是 true。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "最终值正确，未说明原因和复制办法。",
+        "next": "怎样让第一项 selected 也能独立修改？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "saved 长度会变成 2，但 selected 还是 false；数组展开只共享容器，里面对象都是新的。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "把容器和元素的共享关系说反了。",
+        "next": "展开前后数组本身与第一项对象，各自是否相等？"
+      }
+    ]
+  },
+  {
+    "key": "FE07",
+    "topic": "JavaScript",
+    "title": "Vue 官方 · 异步副作用与过时响应（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/watchers.html",
+    "inspiration": [],
+    "concept": "过时异步响应处理",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "商品详情页先请求商品 A，用户很快切换到 B。B 的请求先成功并展示，随后 A 也成功，代码在每次成功回调中直接覆盖详情，结果画面回到 A。请解释原因，并给出即使旧请求已经无法取消，也能保证只展示当前请求结果的办法。",
+    "hint": "网络完成顺序不一定等于发起顺序。考虑给每次请求标记身份，并在写界面前验证。",
+    "points": [
+      {
+        "answer": "A、B 请求完成顺序与发起顺序不同，旧的 A 回调未检查是否仍有效，覆盖了当前 B 的结果。",
+        "mistake": "浏览器会按发起顺序依次执行成功回调，问题只可能是 B 返回了 A 的数据。",
+        "followUp": "旧请求在什么时刻覆盖了新请求，为什么仍然被允许写入？",
+        "clarify": "两个网络请求的完成顺序一定和发起顺序一致吗？"
+      },
+      {
+        "answer": "可为每次发起递增请求序号，回调提交结果前核对序号是否仍为最新；不匹配的响应直接丢弃。等价的有效性标记方案也可接受。",
+        "mistake": "只在发起 B 时清空画面就能永久阻止 A 的迟到回调覆盖。",
+        "followUp": "在响应真正写入详情之前，应检查什么身份信息？",
+        "clarify": "清空画面能阻止一个稍后仍会执行的旧回调吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "A 虽然先发却后到，回调还照样把它写到页面，所以覆盖了 B。可以每发一次请求加一个序号，回调记住自己的号；准备更新详情时和最新号比较，旧号就忽略，取消失败也不会写进去。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确定位竞态，给出提交时的有效性检查。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "A 比 B 先发却晚回来，旧响应直接覆盖了已经显示的 B。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明了原因，未提供阻止过时写入的办法。",
+        "next": "旧请求不能取消时，写入界面前怎么判断它还能不能用？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "网络一定按请求顺序返回，所以是 B 数据坏了；切换时清空界面就能保证 A 不再写入。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "顺序假设和防止迟到写入的方法均错误。",
+        "next": "旧回调仍会执行时，清空界面能拦住它吗？"
+      }
+    ]
+  },
+  {
+    "key": "FE08",
+    "topic": "JavaScript",
+    "title": "Vue 官方 · 异步副作用与过时响应（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/watchers.html",
+    "inspiration": [],
+    "concept": "过时异步响应处理",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "校园搜索框依次请求关键词“书”和“书包”。“书包”先返回，“书”后返回，页面却显示较旧的“书”结果。用户随后还可能把关键词从“书包”改回“书”并发起新搜索。现在假设所有请求最终都可能成功回调，不依赖取消请求。怎样保证展示属于最后一次发起的搜索？仅在输入时防抖能否单独保证这一点？",
+    "hint": "防抖减少发起次数，结果提交时的有效性判断处理的是另一个阶段。",
+    "points": [
+      {
+        "answer": "这是旧搜索的迟到响应覆盖了新结果；仅防抖不能保证已经发出的多次请求按顺序完成。",
+        "mistake": "只要使用防抖，所有已经发出的请求就会自动被取消或按顺序完成。",
+        "followUp": "防抖结束后已发出的两个请求，还可能谁先谁后返回？",
+        "clarify": "防抖计时器能够改变已经发出的网络请求完成顺序吗？"
+      },
+      {
+        "answer": "每次发起搜索记录新的递增请求序号；回调只在自己的序号等于最新序号时更新结果，其他响应丢弃，不能仅靠关键词字符串判定。",
+        "mistake": "把回调中的关键词与当前输入比较就能区分所有请求，即使用户先搜书、再搜书包、最后又搜书。",
+        "followUp": "如果用户又输入同一个关键词，怎样区分旧请求与最后一次请求？",
+        "clarify": "相同关键词可能对应不同发起时刻，只比字符串能认出哪个是最后一次吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "旧的书请求最后到，把新结果盖了。防抖只能少发一些请求，不能约束已发请求的返回顺序。我会按发起次数给序号，只有号还是最新的回调能写结果；就算关键词又改回书，也不会把最早的那次当成最新请求。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "区分防抖与竞态，正确识别最后一次请求而非仅比较关键词。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "是老请求晚返回覆盖了新结果，防抖也不能控制已经发出去的请求先后。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "原因和防抖边界正确，缺少回调提交检查。",
+        "next": "你会怎样在成功回调里识别最后一次发出的请求？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "防抖会自动串行网络请求，所以只需防抖；即便不串行，直接比关键词也肯定不会认错旧请求。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误解防抖并忽略重复关键词的请求身份。",
+        "next": "同一关键词在不同时间被请求多次时如何区分？"
+      }
+    ]
+  },
+  {
+    "key": "FE09",
+    "topic": "Vue",
+    "title": "Vue 官方 · DOM 更新时机（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html",
+    "inspiration": [],
+    "concept": "响应式状态与 DOM 更新",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "在 Vue 3 中，商品数量 count 是 ref，模板显示 {{ count }}。组件已挂载，当前显示 1，点击处理中执行 count.value = 2 后，马上读取对应 DOM 的 textContent 仍可能是 1。状态赋值失败了吗？若要在本次 DOM 更新完成后读取，应怎样安排？",
+    "hint": "响应式状态更新与 DOM 批量刷新发生在不同时间。",
+    "points": [
+      {
+        "answer": "状态赋值立即生效，但 Vue 将 DOM 更新缓冲到后续刷新周期，立刻读取 DOM 可能仍是旧值，不能据此认定赋值失败。",
+        "mistake": "DOM 仍是 1 说明 count.value 的赋值被 Vue 拒绝了。",
+        "followUp": "此时直接读取 count.value 与读取 DOM，时机有什么差别？",
+        "clarify": "DOM 尚未刷新就能证明响应式状态也没有变化吗？"
+      },
+      {
+        "answer": "在改变状态后等待 await nextTick()，再读取 DOM，可等待 Vue 此次缓冲的 DOM 更新完成。",
+        "mistake": "调用 nextTick 前先读取 DOM，之后无论是否等待都能获得新值。",
+        "followUp": "应该把 DOM 读取放在 nextTick 的哪个位置？",
+        "clarify": "只调用 nextTick 而不等待它完成，后面同步读取就一定刷新了吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "count 已经是二了，只是 Vue 还没把这次变化刷到页面。DOM 更新会合并处理，我会在赋值后 await nextTick()，等它完成再读 textContent。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "状态与 DOM 时机区分清楚，正确等待刷新。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "赋值成功了，是 DOM 更新被批量延后，所以暂时还是旧值。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "解释了原因，未给出可靠的读取时机。",
+        "next": "要在刷新后读 DOM，应该等待哪个 API？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "说明 ref 赋值失败，只要再赋一次并立即读取 DOM 就一定好了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误认状态未更新，且未等待 DOM 刷新。",
+        "next": "再次同步赋值会改变 DOM 的异步刷新机制吗？"
+      }
+    ]
+  },
+  {
+    "key": "FE10",
+    "topic": "Vue",
+    "title": "Vue 官方 · nextTick（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/reactivity-fundamentals.html",
+    "inspiration": [],
+    "concept": "响应式状态与 DOM 更新",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Vue 3 的活动报名组件已挂载，用 v-if=\"showForm\" 控制表单，初始 showForm 为 false。在同一次点击处理里把它改为 true 后，立即通过模板 ref 调用输入框 focus()，发现 ref 仍为空。应如何解释并安排聚焦？假设表单没有过渡动画，也没有异步子组件。",
+    "hint": "v-if 生成的新 DOM 要等哪一步完成，才能通过模板 ref 使用？",
+    "points": [
+      {
+        "answer": "showForm 已变为 true，但对应 DOM 尚未完成更新，模板 ref 在这时仍可能为空；这不代表状态切换失败。",
+        "mistake": "把 showForm 设为 true 时新 DOM 必定同步生成，ref 为空只能是浏览器不支持聚焦。",
+        "followUp": "状态改为 true 与输入框实际挂载到 DOM，是同时完成的吗？",
+        "clarify": "Vue 的条件渲染是否一定在赋值语句结束前完成？"
+      },
+      {
+        "answer": "在修改 showForm 后 await nextTick()，再确认输入框 ref 存在并调用 focus()，无需用固定毫秒数猜测刷新完成。",
+        "mistake": "不必等 DOM 更新，连续多调用几次 focus() 就能保证聚焦。",
+        "followUp": "输入框聚焦应放在什么刷新等待之后？",
+        "clarify": "固定等待几毫秒与等待 Vue 当前更新完成，哪个能直接表达本题需求？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "状态切换是成功的，v-if 对应的 DOM 还在这次待刷新任务里，所以 ref 还没指向输入框。我会改完状态 await nextTick()，然后检查 ref 再 focus，不靠一个随意的延时。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "解释 ref 暂空的更新原因，并正确等待本次 DOM 更新。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "showForm 已经变了，只是输入框还没有随着本轮刷新创建，因此 ref 暂时为空。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "解释正确，未说明如何安排聚焦。",
+        "next": "应怎样等到本次 DOM 更新完成再聚焦？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "v-if 一定同步创建 DOM，所以是浏览器不能聚焦；不等待，重复调用就可以解决。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误认识 DOM 更新时机且修复方式无效。",
+        "next": "ref 为空时重复调用 focus 能创建这个节点吗？"
+      }
+    ]
+  },
+  {
+    "key": "FE11",
+    "topic": "Vue",
+    "title": "Vue 官方 · 单向数据流（自编摘要）",
+    "url": "https://vuejs.org/guide/components/props.html",
+    "inspiration": [],
+    "concept": "组件单向数据流",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Vue 3 父组件拥有商品数量 count，通过数字 prop 传给数量选择器。子组件点击加号时直接执行 props.count++，控制台提示只读。应由哪一层修改 count？如何让点击结果更新到父组件及其他展示数量的子组件？",
+    "hint": "把数据拥有者、子组件请求修改的方式和更新后的向下传递分开。",
+    "points": [
+      {
+        "answer": "prop 是父到子的单向只读输入，父组件拥有并修改 count；子组件不应直接赋值 props.count。",
+        "mistake": "子组件可以直接修改数字 prop，父组件会自动接收反向赋值。",
+        "followUp": "count 的真正数据拥有者是哪一层？",
+        "clarify": "单向传入的数字 prop 是否允许子组件直接反向赋值？"
+      },
+      {
+        "answer": "子组件通过事件发出新数量或增量，父组件监听后更新自己的 count，再通过 prop 将新值传给各子组件；使用相应的组件 v-model 约定也可。",
+        "mistake": "只修改子组件的独立局部变量，无需通知父组件，就能自动同步所有兄弟组件。",
+        "followUp": "子组件如何把加号操作交给父组件处理？",
+        "clarify": "一个子组件的局部变量改变，其他兄弟组件怎么知道？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "父组件才是数量的数据源，传下来的 prop 不能在子组件里改。加号触发一个 update 或增加事件，父组件接到后改自己的 count，新的值再传给选择器和其他数量展示。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "指出所有权、只读规则并给出向上事件与向下更新的流程。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "应该由父组件改，props.count 在子组件里是只读的。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "只说明数据所有权，未说明事件传递和更新流程。",
+        "next": "子组件怎样通知父组件这次加号操作？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "数字 prop 本来可以反向改，去掉警告即可；只改子组件局部变量也会自动同步其他组件。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误理解 prop 与局部状态的同步方式。",
+        "next": "父组件没有接到任何更新时，兄弟组件会从哪里得到新数量？"
+      }
+    ]
+  },
+  {
+    "key": "FE12",
+    "topic": "Vue",
+    "title": "Vue 官方 · Props 与组件事件（自编摘要）",
+    "url": "https://vuejs.org/guide/components/props.html",
+    "inspiration": [],
+    "concept": "组件单向数据流",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Vue 3 的报名弹窗收到父组件传入的布尔 prop visible。点击弹窗内“关闭”时，直接写 props.visible = false 出现只读提示。父页面还要用这个状态控制背景遮罩，应怎样设计关闭流程，让两处状态一致？",
+    "hint": "保留一个状态拥有者，让子组件表达关闭意图。",
+    "points": [
+      {
+        "answer": "visible 的状态属于父组件，prop 在子组件中只读，不能通过对子 prop 赋值来更新父状态。",
+        "mistake": "布尔 prop 是双向绑定，子组件赋 false 就会直接修改父组件。",
+        "followUp": "弹窗与遮罩共同依赖的 visible 应由谁统一维护？",
+        "clarify": "普通 prop 会自动提供反向修改父状态的能力吗？"
+      },
+      {
+        "answer": "子组件触发 close 或 update:visible 事件，父组件监听并将自身 visible 设为 false，再更新弹窗和遮罩；正确使用组件 v-model 也可。",
+        "mistake": "在弹窗内建一个局部 false 就能同时改变父组件遮罩，父组件无需监听事件。",
+        "followUp": "关闭意图如何从弹窗传到父组件的数据源？",
+        "clarify": "局部变量没有传回父组件，遮罩为什么会跟着关闭？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "visible 应该仍由父页面管，子组件拿到的是只读输入。关闭按钮发 close 或 update:visible，父页面接收后把自己的 visible 设为 false，两处展示都跟着这个值变化。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "单一拥有者、事件通知和一致更新均说明。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "visible 是父组件的状态，不能直接在子组件写 prop。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "只读与所有权正确，未给出关闭通知方式。",
+        "next": "子组件应通过什么方式请求父组件关闭？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "布尔 prop 自带双向同步，直接赋 false 就行；或者子组件随便改一个局部变量，遮罩也会自动关闭。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误认普通 prop 和局部变量可自动向上传播。",
+        "next": "父组件在哪一步收到关闭通知？"
+      }
+    ]
+  },
+  {
+    "key": "FE13",
+    "topic": "Vue",
+    "title": "Vue 官方 · 用 key 跟踪列表身份（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/list.html",
+    "inspiration": [],
+    "concept": "列表项身份与 key",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Vue 3 用 v-for 渲染商品编辑卡片，每张卡片组件内部保存尚未提交的备注，key 取数组下标 index。删除列表第一项后，后面某商品卡片出现了前一商品的备注。为什么可能发生这种情况？每个商品都有稳定且唯一的 id，应如何选择 key？",
+    "hint": "下标表示当前位置，商品 id 表示哪一个业务对象。",
+    "points": [
+      {
+        "answer": "删除后下标与商品的对应关系改变，Vue 可能按原下标 key 复用已有组件，把其局部备注状态留给另一商品。",
+        "mistake": "key 只是用来消除警告，与组件身份和局部状态复用完全无关。",
+        "followUp": "删除首项后，下标 0 现在对应哪个商品，原组件状态可能怎样复用？",
+        "clarify": "若 key 不影响复用，为什么换一项商品仍可能保留旧组件状态？"
+      },
+      {
+        "answer": "应使用稳定且在该列表中唯一的商品 id 作为 key，让组件身份随商品保持一致，不用变化的下标或每次随机生成的值。",
+        "mistake": "应改用每次渲染都随机生成的 key，这样才能在排序删除时保留原商品备注。",
+        "followUp": "什么值能在商品位置变化时仍标识同一商品？",
+        "clarify": "每次都生成新 key，Vue 还能识别这是原来的商品组件吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "下标零原来是第一个商品，删掉后变成第二个，但 Vue 还可能复用同一个组件，未提交备注就跟错了对象。用稳定唯一的商品 id 作为 key，商品移动时组件状态才能跟着它走。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "说明位置与身份混用导致状态错位，并给出稳定标识。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "应该改成商品 id 作为 key，它在列表里唯一且不会随位置变。",
+        "scores": [
+          0,
+          1
+        ],
+        "reason": "给出正确 key，未解释当前状态错位原因。",
+        "next": "为什么删除首项后使用 index 的组件会留下别人的备注？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "key 跟组件状态无关，只是警告；每次随机生成就能保留各商品的备注。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "忽略 key 的身份作用，随机 key 还会失去复用。",
+        "next": "随机值每轮都不同，原组件身份怎样被保留？"
+      }
+    ]
+  },
+  {
+    "key": "FE14",
+    "topic": "Vue",
+    "title": "Vue 官方 · 列表复用与稳定标识（自编摘要）",
+    "url": "https://vuejs.org/guide/essentials/list.html",
+    "inspiration": [],
+    "concept": "列表项身份与 key",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "校园活动表用 v-for 渲染 ActivityRow，行组件本地保存展开状态。key 使用 index。用户把某活动展开后，按报名人数排序，展开状态却可能出现在另一活动上。解释原因，并给出能在排序前后保留同一活动展开状态的 key 选择；活动都有唯一且不变的 activityId。",
+    "hint": "排序改变行位置，但活动身份没有改变。",
+    "points": [
+      {
+        "answer": "使用 index 时 key 绑定的是位置；排序后该位置换了活动，原行组件可能继续复用，导致局部展开状态与活动错配。",
+        "mistake": "排序会重置全部行组件，所以展开状态不可能受 key 影响。",
+        "followUp": "排序后同一个下标上换了活动，Vue 可能保留哪份组件状态？",
+        "clarify": "Vue 是每次排序都销毁全部组件，还是会根据 key 决定复用？"
+      },
+      {
+        "answer": "用稳定、唯一的 activityId 作为 key，让 Vue 在重排时跟踪原活动对应的组件；数组下标或每次新建的随机值都不适合本题。",
+        "mistake": "把当前报名人数当 key 就总能稳定识别活动，即使两场人数相同或人数变化。",
+        "followUp": "活动位置和报名人数变化时，哪个字段仍能稳定标识它？",
+        "clarify": "两个活动人数相同，或人数变了，拿人数作 key 能保持唯一且稳定吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "index 固定的是第几行，排序后这一行换了活动，但组件的展开状态可能还留着。改为 activityId，Vue 就能认出同一个活动并移动对应组件，状态也跟着活动。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "组件状态错配原因和稳定唯一标识均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "用 activityId 作 key，它唯一且不会因为排序改变。",
+        "scores": [
+          0,
+          1
+        ],
+        "reason": "正确修复，未说明位置 key 的复用问题。",
+        "next": "原来用 index 时展开状态为什么会留在另一活动上？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "排序会销毁所有行，key 无关紧要；用报名人数作 key 一定唯一稳定。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误理解复用，且人数不保证唯一稳定。",
+        "next": "如果两场活动人数相同，怎么凭人数识别哪一个？"
+      }
+    ]
+  },
+  {
+    "key": "FE15",
+    "topic": "浏览器与网络",
+    "title": "MDN · 冒泡与事件委托（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling",
+    "inspiration": [
+      {
+        "title": "MDN · Element.closest() 定位业务元素",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/closest"
+      }
+    ],
+    "concept": "事件委托与目标识别",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "商品列表容器中有多个 button[data-id]，按钮内含 span 图标。只在列表容器注册 click 监听，用户点击按钮内图标时，怎样找到被点击商品的按钮？event.target 与 event.currentTarget 分别指向什么？假设没有 Shadow DOM，也没有阻止冒泡。",
+    "hint": "事件起点不一定就是业务按钮，绑定监听的位置也不等于点击的最内层元素。",
+    "points": [
+      {
+        "answer": "本题 event.target 是被点击的 span，event.currentTarget 是当前执行监听器的列表容器；click 通过冒泡到达容器。",
+        "mistake": "event.target 永远是绑定监听的容器，currentTarget 则是 span。",
+        "followUp": "这次事件最初发生在哪里，监听又注册在哪里？",
+        "clarify": "target 和 currentTarget 分别描述事件起点还是当前监听位置？"
+      },
+      {
+        "answer": "从 target 对应元素用 closest(\"button[data-id]\") 找到按钮，并检查按钮存在且属于当前容器，再读取 data-id；不能直接把 target 当按钮。",
+        "mistake": "直接读取容器 currentTarget.dataset.id 就能得到任意一个被点商品的 id。",
+        "followUp": "图标没有 data-id 时，如何沿它的祖先找到业务按钮？",
+        "clarify": "同一个容器包含多个按钮，容器自身的数据如何区分哪一个被点击？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "事件从 span 冒泡到列表，target 还是 span，currentTarget 是列表。我会从 target 用 closest 找 button[data-id]，判空并确认在列表里，再取它的 data-id，不直接从图标或容器拿。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "解释事件对象位置并给出包含边界检查的按钮定位方法。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "target 是图标 span，currentTarget 是列表容器，事件冒泡后触发监听。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "解释了事件属性，未给出业务按钮查找方式。",
+        "next": "span 没有商品 id 时，应怎样找到所属按钮？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "target 是列表，currentTarget 是 span；读列表的 data-id 就能知道点了哪个商品。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "事件属性颠倒，容器不能单独识别按钮身份。",
+        "next": "列表含多个按钮时，事件起点提供了什么定位信息？"
+      }
+    ]
+  },
+  {
+    "key": "FE16",
+    "topic": "浏览器与网络",
+    "title": "MDN · 事件委托与动态内容（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling",
+    "inspiration": [
+      {
+        "title": "MDN · Element.closest() 定位业务元素",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/Element/closest"
+      }
+    ],
+    "concept": "事件委托与目标识别",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "活动列表容器上已有一个 click 监听。异步加载后向容器内新增 li[data-activity-id]，li 内是 strong 标题。点击新标题仍应打开对应活动。为什么不一定需要逐个给新 li 绑定监听？监听中 target 与 currentTarget 是谁，又该如何取得 li 上的活动 id？假设没有阻止冒泡或 Shadow DOM。",
+    "hint": "利用事件冒泡把监听集中在稳定容器上，再从点击位置定位活动项。",
+    "points": [
+      {
+        "answer": "新增元素的 click 仍会冒泡到已有容器监听；target 是被点击的 strong，currentTarget 是容器，所以无需为每个新 li 单独绑定同类监听。",
+        "mistake": "监听建立时还没有的新 li 不可能把事件传播到容器，必须逐项重新绑定。",
+        "followUp": "新增节点的 click 会不会经过原来的祖先容器？",
+        "clarify": "冒泡路径取决于绑定监听的时间，还是事件发生时的 DOM 层级？"
+      },
+      {
+        "answer": "从 target 对应元素调用 closest(\"li[data-activity-id]\")，检查找到了属于当前容器的 li，再读取其 data-activity-id，点击空白处找不到项时忽略。",
+        "mistake": "点击空白处也直接把 currentTarget 当成 li 读取活动 id，就能识别最近加载的活动。",
+        "followUp": "点在 strong 或空白处时，怎样安全定位到对应活动项？",
+        "clarify": "容器不是活动项，点击空白处没有匹配 li 时应如何处理？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "事件按现在的 DOM 层级冒泡，新 li 也会经过容器。点标题时 target 是 strong，currentTarget 是容器。我用 closest 找有活动 id 的 li，确认它在容器里再取值，找不到就不处理。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "动态委托、事件属性及安全定位均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "新节点的 click 也能冒泡到容器，target 是 strong，currentTarget 是容器，不用逐个重新绑定。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "委托解释正确，尚未说明取得活动 id。",
+        "next": "监听中怎么从 strong 找到承载活动 id 的 li？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "后添加的 li 不会冒泡；只读容器的 id 就能知道最近一次点击的是哪个活动。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误理解动态冒泡与身份定位。",
+        "next": "新节点是否仍位于容器的 DOM 子树中？"
+      }
+    ]
+  },
+  {
+    "key": "FE17",
+    "topic": "浏览器与网络",
+    "title": "MDN · ETag 与缓存再验证（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "inspiration": [],
+    "concept": "HTTP 缓存再验证",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "浏览器已缓存校园公告文件，保存的 ETag 为 \"notice-v1\"。现在缓存已过期，但本地响应体仍在，浏览器发起正常条件 GET 请求验证；服务器确认文件没有变化。请求应携带哪个条件头？通常返回什么状态，正文从哪里获得？不讨论页面后退恢复或 Service Worker。",
+    "hint": "区分版本标识、条件请求和复用已有响应体。",
+    "points": [
+      {
+        "answer": "请求携带 If-None-Match: \"notice-v1\"，把缓存版本交给服务器判断是否变化。",
+        "mistake": "客户端应把 ETag 当作请求头发出，服务器不需要任何条件头就自动比较浏览器缓存。",
+        "followUp": "哪个请求头把本地 ETag 传给服务器验证？",
+        "clarify": "ETag 响应头与 If-None-Match 请求头承担的是同一步吗？"
+      },
+      {
+        "answer": "服务器版本匹配时通常返回 304 Not Modified，不发送该文件的新正文；浏览器复用已保存的响应体，并按更新后的缓存信息处理。",
+        "mistake": "304 表示资源不存在，浏览器必须丢弃已有正文并显示空白。",
+        "followUp": "304 没有新正文时，页面使用哪份文件内容？",
+        "clarify": "没有变化的响应为什么需要丢弃本地已保存内容？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "带 If-None-Match，值还是 notice-v1。服务器发现版本一样就回 304，不再传整份正文，浏览器拿本地保存的那份继续用，并更新相应缓存信息。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "正确使用条件头并解释304复用。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "发送 If-None-Match: \"notice-v1\"。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "条件请求头正确，未解释响应与正文来源。",
+        "next": "服务器确认未修改时会返回什么，正文从哪来？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "把 ETag 填到请求头就行；304 是公告不存在，浏览器应把缓存删掉。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "混淆条件请求头和304语义。",
+        "next": "304 的 Not Modified 表示不存在还是版本未变化？"
+      }
+    ]
+  },
+  {
+    "key": "FE18",
+    "topic": "浏览器与网络",
+    "title": "MDN · no-cache 与条件验证（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching",
+    "inspiration": [],
+    "concept": "HTTP 缓存再验证",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "浏览器保存了一份课表 JSON，响应带 Cache-Control: no-cache 和 ETag: \"schedule-3\"。随后要在一次正常 GET 中再次使用该课表；本地正文还在，服务器确认内容未变。no-cache 是否禁止保存？请求如何验证，服务器通常怎样响应，浏览器能否复用正文？不讨论历史导航或 Service Worker。",
+    "hint": "no-cache 要求复用前验证，留意它与 no-store 的区别。",
+    "points": [
+      {
+        "answer": "no-cache 不禁止存储响应，而是要求正常复用前重新验证；可发送 If-None-Match: \"schedule-3\" 来验证版本。",
+        "mistake": "no-cache 与 no-store 完全相同，禁止存储，因此不能发带旧 ETag 的验证请求。",
+        "followUp": "no-cache 限制的是保存响应还是不经验证就复用？",
+        "clarify": "no-cache 和 no-store 在是否允许保存方面相同吗？"
+      },
+      {
+        "answer": "版本未变时服务器通常返回 304 Not Modified，不重发该 JSON 正文；浏览器可以复用此前保存的正文。",
+        "mistake": "只要有 no-cache，就算版本未变也必须返回完整 200 正文，304 永远不可用。",
+        "followUp": "本次验证成功且内容未变，还需要重新传整份 JSON 吗？",
+        "clarify": "no-cache 要求验证，为什么验证成功后仍不能复用已存正文？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "no-cache 允许存下来，只是下次用之前要去验证。带 If-None-Match，值是 schedule-3，没改就能收到 304，浏览器继续用缓存的 JSON，不必重新下载整个正文。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "区分存储与验证，并说明条件头和304复用。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "no-cache 可以存，但下次使用前要验证，我会带 If-None-Match: \"schedule-3\"。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "验证策略和条件头正确，未说明服务器未修改时的行为。",
+        "next": "验证结果是未修改时，响应和正文来源是什么？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "no-cache 就是禁止保存，也不能带旧 ETag 验证；每次必须重新下载完整 200 内容。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "混淆no-cache与no-store，错误排除304。",
+        "next": "允许保存但每次复用前验证，与完全不保存是同一要求吗？"
+      }
+    ]
+  },
+  {
+    "key": "FE19",
+    "topic": "浏览器与网络",
+    "title": "MDN · Web Storage 的作用域（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API",
+    "inspiration": [],
+    "concept": "Web Storage 作用域与生命周期",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "在同一浏览器普通配置文件中，同源校园网站有两个独立打开、没有 opener 关系的标签页 A 和 B。A 把 theme=\"dark\" 写入 localStorage，把 draft=\"报名草稿\" 写入 sessionStorage。B 能读到哪一项？刷新 A 后草稿还在吗？关闭 A 再新开该网站时草稿与主题怎样？假设存储被允许且用户没有清理数据。",
+    "hint": "分别考虑同源共享、标签页隔离以及刷新和结束页面会话的区别。",
+    "points": [
+      {
+        "answer": "B 能读取同源 localStorage 的 theme，但读不到 A 的 sessionStorage 草稿；sessionStorage 按源和标签页会话隔离。",
+        "mistake": "B 能同时读取 A 的两项数据，因为所有 Web Storage 都只按源共享。",
+        "followUp": "同源的另一独立标签页，能否访问 A 的会话存储？",
+        "clarify": "sessionStorage 的边界只有源，还是也包含标签页会话？"
+      },
+      {
+        "answer": "正常刷新 A 会保留其 sessionStorage；关闭该标签页结束会话后，独立新开页面不再拥有这份草稿，localStorage 主题通常仍保留。",
+        "mistake": "刷新就会清空 sessionStorage，而关闭页面后 localStorage 也必然立即清空。",
+        "followUp": "刷新、关闭再独立新开，对于两类存储有何区别？",
+        "clarify": "localStorage 是否以单个标签页的关闭作为自动清除条件？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "B 能看到 dark，但看不到 A 的草稿，因为 sessionStorage 还按标签页隔离。A 刷新草稿还在，真正关闭后再独立打开就没有那份会话草稿了；没被清理的主题仍在 localStorage。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "共享与隔离边界、刷新和关闭生命周期均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "B 能读主题，读不到 A 的草稿，sessionStorage 按标签页隔离。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "跨标签读取正确，未说明刷新和会话结束行为。",
+        "next": "A 刷新和关闭后重新独立打开，各会发生什么？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "B 两项都能读；刷新清空 sessionStorage，关闭 A 会同时清空 localStorage。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "共享范围与生命周期均错误。",
+        "next": "哪种存储的生命周期不跟随单个标签页关闭？"
+      }
+    ]
+  },
+  {
+    "key": "FE20",
+    "topic": "浏览器与网络",
+    "title": "MDN · 本地存储与会话存储（自编摘要）",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API",
+    "inspiration": [],
+    "concept": "Web Storage 作用域与生命周期",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "校园题库希望“字体大小设置”能在同源多个标签页共享并在普通浏览器重开后继续使用，而“当前答题草稿”只跟随各自标签页、刷新保留、关闭该页后结束。你会分别选择 localStorage 还是 sessionStorage？为什么？假设标签页独立打开无 opener，存储可用且未被清理；本题不要求跨设备同步。",
+    "hint": "按数据共享范围与期望保留时间选取，不要把客户端存储当作服务器账号数据。",
+    "points": [
+      {
+        "answer": "字体设置选 localStorage，因为同源页面共享该存储，且通常能跨普通浏览器关闭重开保留，除非被清理或失去存储。",
+        "mistake": "字体设置选 sessionStorage，就能保证独立标签页共享且浏览器关闭后永久保留。",
+        "followUp": "哪种存储适合同源标签页共享并跨重开保留偏好？",
+        "clarify": "sessionStorage 是否属于同源所有独立标签页共同的一份会话？"
+      },
+      {
+        "answer": "答题草稿选 sessionStorage，因为它按源和标签页会话隔离，正常刷新保留，关闭对应标签页结束会话。",
+        "mistake": "草稿选 localStorage，因为它自动按标签页隔离并在关闭该页时立即删除。",
+        "followUp": "草稿要刷新后仍在但关闭后结束，应使用哪种生命周期？",
+        "clarify": "localStorage 会自动为每个标签页建立独立且随关闭删除的副本吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "字体用 localStorage，同源窗口共享，正常关浏览器重开也还在。草稿用 sessionStorage，每个独立标签页有自己的会话存储，刷新不丢，关掉那一页会话就结束；都不是跨设备账号同步。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "两项选择及范围、生命周期均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "字体大小用 localStorage，能被同源标签页共享，普通关闭重开也能保留。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "字体方案正确，未说明草稿方案。",
+        "next": "草稿希望按标签隔离且刷新保留，应该选择什么？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "字体用 sessionStorage 才能所有标签页共享；草稿用 localStorage，它会随着每个标签页关闭自动删除。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "两类存储的范围与生命周期对调。",
+        "next": "localStorage 与 sessionStorage 哪个包含标签页会话边界？"
+      }
+    ]
+  }
+]

@@ -1,0 +1,1274 @@
+[
+  {
+    "key": "DT01",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · COMMIT与ROLLBACK（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/commit.html",
+    "inspiration": [
+      {
+        "title": "JavaGuide · MySQL事务隔离级别详解",
+        "url": "https://javaguide.cn/database/mysql/transaction-isolation-level.html"
+      }
+    ],
+    "concept": "事务提交与回滚",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4 的两个 InnoDB 表中，商品库存为 5、学生余额为 100。同一连接执行 START TRANSACTION，将库存减 1、余额减 20，两条 UPDATE 都成功，随后执行 ROLLBACK。没有其他连接修改，也没有 DDL。回滚后的库存和余额是多少？如果改为 autocommit=1 下分别执行两条 UPDATE，再执行 ROLLBACK，结果相同吗？",
+    "hint": "先确定两条修改是否还在一个未提交事务里。",
+    "points": [
+      {
+        "answer": "显式事务回滚后，库存恢复为 5，余额恢复为 100，两条未提交的 InnoDB 修改均被撤销。",
+        "mistake": "回滚只撤销最后一条 UPDATE，因此库存仍为 4。",
+        "followUp": "ROLLBACK 对这两条未提交修改分别有什么影响？",
+        "clarify": "ROLLBACK 撤销的是最后一条语句，还是当前事务中的未提交修改？"
+      },
+      {
+        "answer": "若 autocommit=1 且未显式开启事务，两条 UPDATE 各自成功提交，后续 ROLLBACK 不会撤销它们，库存为 4、余额为 80。",
+        "mistake": "后续 ROLLBACK 可以撤销已经自动提交的两条 UPDATE。",
+        "followUp": "如果两条语句已经分别自动提交，再回滚会改变结果吗？",
+        "clarify": "已经提交的修改还属于当前可回滚的未提交事务吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "第一种情况回到库存五、余额一百，因为两条操作都在同一个尚未提交的事务中。第二种情况下每条语句已经自动提交，最后再回滚也撤不掉，仍是四件和八十元。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "显式事务里的两条修改都会撤销，所以库存是五，余额是一百。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "如果两条语句已经分别自动提交，再回滚会改变结果吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "无论有没有开启事务，回滚只会撤掉最后一条 UPDATE。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "ROLLBACK 撤销的是最后一条语句，还是当前事务中的未提交修改？"
+      }
+    ]
+  },
+  {
+    "key": "DT02",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · COMMIT与ROLLBACK（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/commit.html",
+    "inspiration": [
+      {
+        "title": "JavaGuide · MySQL事务隔离级别详解",
+        "url": "https://javaguide.cn/database/mysql/transaction-isolation-level.html"
+      }
+    ],
+    "concept": "事务提交与回滚",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：一本书的可借数量为 3，一名学生的已借数量为 0。同一连接 START TRANSACTION 后成功将可借数量减 1、已借数量加 1，随后 ROLLBACK。无其他修改或 DDL。两项数量会是多少？若不开显式事务，在 autocommit=1 下让两条语句分别成功后再 ROLLBACK，又会怎样？",
+    "hint": "区分提交之前回滚和语句已经分别提交后回滚。",
+    "points": [
+      {
+        "answer": "显式事务中的两条修改被一起撤销，可借数量回到 3，已借数量回到 0。",
+        "mistake": "ROLLBACK 只会还原已借数量，可借数量不会还原。",
+        "followUp": "同一事务里的可借数量和已借数量会一起恢复吗？",
+        "clarify": "事务回滚为什么只应撤销最后一条修改？"
+      },
+      {
+        "answer": "在 autocommit=1 且未显式开启事务时，成功的两条语句分别提交，后续 ROLLBACK 不能撤销，可借数量为 2、已借数量为 1。",
+        "mistake": "自动提交后再回滚也能还原这两张表。",
+        "followUp": "两条语句已经分别提交时，回滚还能撤销吗？",
+        "clarify": "两次已提交的操作会因另一次空事务的回滚而取消吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "有显式事务时，两条未提交操作一同回滚，恢复到三本可借、已借零本。如果每条语句都自动提交，结果就是可借两本、已借一本，之后再发回滚没有办法撤销之前的提交。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "第一种情况是三本可借、已借零本，两条未提交操作都回滚。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "两条语句已经分别提交时，回滚还能撤销吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "ROLLBACK 永远只负责撤销最后一条语句。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "事务回滚为什么只应撤销最后一条修改？"
+      }
+    ]
+  },
+  {
+    "key": "DT03",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · 一致性读取与隔离级别（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html",
+    "inspiration": [
+      {
+        "title": "JavaGuide · MySQL事务隔离级别详解",
+        "url": "https://javaguide.cn/database/mysql/transaction-isolation-level.html"
+      },
+      {
+        "title": "小林 coding · 事务隔离级别是怎么实现的",
+        "url": "https://xiaolincoding.com/mysql/transaction/mvcc.html"
+      },
+      {
+        "title": "牛客公开面经 · 事务隔离话题参考",
+        "url": "https://www.nowcoder.com/discuss/353158501184774144"
+      }
+    ],
+    "concept": "一致性读取快照",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：商品价格起初为 100。事务 A 开启后用普通 SELECT 读到 100；事务 B 将其改成 80 并提交；A 再次执行相同的普通 SELECT。A 自身没有写入，也未使用锁定读。分别在 READ COMMITTED 和 REPEATABLE READ 下，第二次读取是什么？说明两种快照的建立时机。",
+    "hint": "题目限定普通一致性读，区分每次读取与事务内首个读取。",
+    "points": [
+      {
+        "answer": "READ COMMITTED 下每次一致性读建立新的快照，第二次能看到 B 已提交的价格 80。",
+        "mistake": "READ COMMITTED 的第二次读取仍必须是 100。",
+        "followUp": "READ COMMITTED 会复用第一次查询的快照吗？",
+        "clarify": "B 已提交之后，READ COMMITTED 的新查询应当看哪个快照？"
+      },
+      {
+        "answer": "REPEATABLE READ 下 A 的普通一致性读复用首个一致性读建立的快照，第二次仍为 100；不能把普通 START TRANSACTION 本身一律当作快照建立时刻。",
+        "mistake": "REPEATABLE READ 下所有读取都必须看到最新的已提交值。",
+        "followUp": "REPEATABLE READ 的普通查询会沿用哪次建立的快照？",
+        "clarify": "你说的最新值适用于普通一致性读，还是另一类读取？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "读已提交每次查询拿新的快照，所以后来读到八十。可重复读沿用第一次普通查询建立的快照，仍是上次的一百。这里没有 WITH CONSISTENT SNAPSHOT，不能说只要发了 START TRANSACTION 就已经确定了快照。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "读已提交会为第二次查询取新的快照，能看到八十。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "REPEATABLE READ 的普通查询会沿用哪次建立的快照？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "两个级别都必须复用第一次快照，所以第二次都只能读到一百。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "B 已提交之后，READ COMMITTED 的新查询应当看哪个快照？"
+      }
+    ]
+  },
+  {
+    "key": "DT04",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · 一致性读取与隔离级别（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html",
+    "inspiration": [
+      {
+        "title": "JavaGuide · MySQL事务隔离级别详解",
+        "url": "https://javaguide.cn/database/mysql/transaction-isolation-level.html"
+      },
+      {
+        "title": "小林 coding · 事务隔离级别是怎么实现的",
+        "url": "https://xiaolincoding.com/mysql/transaction/mvcc.html"
+      },
+      {
+        "title": "牛客公开面经 · 事务隔离话题参考",
+        "url": "https://www.nowcoder.com/discuss/353158501184774144"
+      }
+    ],
+    "concept": "一致性读取快照",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：事务 A 用普通 SELECT COUNT(*) 查询已审核报名数，第一次结果为 10。事务 B 新增一条满足相同条件的报名并提交，A 随后再次执行相同查询。A 没有写入，不使用锁定读，无其他并发修改。分别在 READ COMMITTED 与 REPEATABLE READ 下结果是什么？普通 START TRANSACTION 是否必然立即建立 A 的快照？",
+    "hint": "不要把普通一致性读与 FOR UPDATE 混在一起。",
+    "points": [
+      {
+        "answer": "READ COMMITTED 下第二次一致性读使用新快照，可看到 B 新提交的记录，计数为 11。",
+        "mistake": "READ COMMITTED 会把事务内首次计数固定为 10。",
+        "followUp": "READ COMMITTED 的第二次查询能看到刚提交的新记录吗？",
+        "clarify": "每次一致性读都建立新快照，会一直沿用十条记录吗？"
+      },
+      {
+        "answer": "REPEATABLE READ 下第二次普通一致性读复用首次一致性读建立的快照，计数仍为 10；普通 START TRANSACTION 本身不一定立即建立该快照。",
+        "mistake": "只要 START TRANSACTION 执行过，所有级别的快照都固定且不再变化。",
+        "followUp": "REPEATABLE READ 的快照在普通事务的哪个读取时刻建立？",
+        "clarify": "普通 START TRANSACTION 与第一次一致性读是同一个时刻吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "读已提交的这次快照包含新报名，读到十一。可重复读继续用第一次 COUNT 查询的快照，还是十。普通开启事务不等于立即拍下快照，这里基准来自首次一致性读。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "读已提交每次拿新快照，因此第二次会数到十一条。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "REPEATABLE READ 的快照在普通事务的哪个读取时刻建立？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "两个级别第二次都固定返回十，事务开启就把所有读取冻结了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "每次一致性读都建立新快照，会一直沿用十条记录吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT05",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · FOR UPDATE锁定读取（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · 事务隔离级别是怎么实现的",
+        "url": "https://xiaolincoding.com/mysql/transaction/mvcc.html"
+      }
+    ],
+    "concept": "锁定读取与并发校验",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：库存表主键 id=1 的数量为 1。A、B 均显式开启事务。A 先按主键 SELECT quantity ... FOR UPDATE，随后把数量改成 0。A 尚未提交时，B 对同一主键执行普通的 FOR UPDATE（无 NOWAIT/SKIP LOCKED，未超时）。B 会立即读到 1 吗？A 提交后，B 应根据什么结果决定是否继续扣减？",
+    "hint": "考虑同一行的排他锁，以及锁释放后是否重新核对库存。",
+    "points": [
+      {
+        "answer": "B 的 FOR UPDATE 会等待 A 释放该行的冲突锁，不能在 A 未提交时直接获得该锁并按旧值 1 继续。",
+        "mistake": "两个 FOR UPDATE 可以同时锁住同一行并各自读到 1。",
+        "followUp": "A 仍持有行锁时，B 的锁定读会发生什么？",
+        "clarify": "两个事务能同时持有同一行互相冲突的排他锁吗？"
+      },
+      {
+        "answer": "A 提交后 B 获得锁并读取当前已提交数量 0，应重新校验余量并拒绝继续扣减，不能依赖此前的旧值。",
+        "mistake": "B 获取锁后仍应按最开始的 1 扣减一次。",
+        "followUp": "获得锁后，B 应按哪个库存值决定能否扣减？",
+        "clarify": "A 已提交为 0，为什么 B 还可以依赖旧值 1？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "B 先等 A 把锁放开。A 提交后，这个锁定读拿到的是已经变为零的库存，B 必须再判断一次，不能拿旧的“一件”继续卖。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "A 没提交、锁没释放时，B 的 FOR UPDATE 会等待。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "获得锁后，B 应按哪个库存值决定能否扣减？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "FOR UPDATE 不会阻塞，所以两个人都能按库存一各扣一次。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "两个事务能同时持有同一行互相冲突的排他锁吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT06",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · FOR UPDATE锁定读取（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · 事务隔离级别是怎么实现的",
+        "url": "https://xiaolincoding.com/mysql/transaction/mvcc.html"
+      }
+    ],
+    "concept": "锁定读取与并发校验",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：会议室时段主键 slot_id=7 的 remaining 为 1。事务 A 用 FOR UPDATE 锁定该行，预订后写成 0。A 未提交时，事务 B 也按同一主键执行 FOR UPDATE。两者都在显式事务中，未设置 NOWAIT/SKIP LOCKED，也未发生超时。B 此时如何执行？A 提交后 B 能否直接沿用页面上显示的 1 个名额来预订？",
+    "hint": "区分页面上的旧展示与数据库锁定读返回的当前值。",
+    "points": [
+      {
+        "answer": "B 会因该行的冲突锁等待 A 提交或回滚，此时不能同时获得同一行的排他锁。",
+        "mistake": "页面显示有名额，因此 B 的 FOR UPDATE 无须等待。",
+        "followUp": "页面上有空位，能改变数据库行锁的冲突吗？",
+        "clarify": "锁定读是否会因为客户端展示了旧数据而跳过冲突锁？"
+      },
+      {
+        "answer": "A 提交后 B 读取到 remaining=0，应按获得锁后的当前值重新校验并拒绝本次预订，不能使用页面的旧值 1。",
+        "mistake": "只要页面曾显示 1 个名额，获得锁后就可以预订。",
+        "followUp": "B 应以页面缓存还是锁定读结果核对名额？",
+        "clarify": "已经提交为 0 的名额能由旧页面值恢复成 1 吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "B 要等 A 释放行锁，页面数字不会改变锁冲突。轮到 B 后读到的名额已经是零，需要按这个结果拒绝预订，不能相信原来页面上的一个名额。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "B 会等 A 释放锁，两个事务不能同时拿到这行的排他锁。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "B 应以页面缓存还是锁定读结果核对名额？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "B 看到了空位就不必等锁，可以同时完成预订。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "锁定读是否会因为客户端展示了旧数据而跳过冲突锁？"
+      }
+    ]
+  },
+  {
+    "key": "DT07",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · 死锁处理与一致加锁顺序（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks-handling.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · MySQL死锁了怎么办",
+        "url": "https://xiaolincoding.com/mysql/lock/deadlock.html"
+      }
+    ],
+    "concept": "死锁处理与重试",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：事务 A 已锁住账户主键 1，准备更新账户 2；事务 B 已锁住账户 2，准备更新账户 1，形成互相等待。开启默认死锁检测。为什么一直等待不能解决问题？收到死锁错误的一方应怎样重试？怎样降低这类双账户操作再次死锁的概率？",
+    "hint": "区分循环等待、受害事务回滚与下一次访问顺序。",
+    "points": [
+      {
+        "answer": "A 等 B 的锁、B 等 A 的锁，构成循环等待；InnoDB 会检测死锁并选择一个事务回滚以打破循环。",
+        "mistake": "两个事务只需继续等下去，锁一定会自行释放。",
+        "followUp": "双方都在等对方释放锁时，谁还能继续执行？",
+        "clarify": "在循环等待中，单纯等待怎样产生一个能先完成的事务？"
+      },
+      {
+        "answer": "被回滚的一方应重新执行整个事务的读取、校验和修改，可采用有限次数及退避重试，不能只补发失败的最后一条 UPDATE。",
+        "mistake": "死锁后只重试最后一条 UPDATE 就保留了完整事务。",
+        "followUp": "受害事务被整体回滚后，只执行最后一条语句够吗？",
+        "clarify": "死锁回滚之前已经执行的业务修改还在吗？"
+      },
+      {
+        "answer": "让同类双账户事务按一致的主键顺序访问并加锁，例如总是先较小 id 再较大 id，可降低该类逆序加锁死锁的风险。",
+        "mistake": "每次随机选择加锁顺序能避免所有死锁。",
+        "followUp": "两个事务采用什么共同顺序可以减少互相反向等待？",
+        "clarify": "随机顺序能保证两个事务不会再分别先锁住不同账户吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "这是闭环等待，数据库会挑一个事务回滚让另一个继续。受害方需要从头重跑事务，包括重新读余额、做校验，而不是只补最后一条更新，并限制重试次数。两边都按账户编号从小到大拿锁，可以减少这种逆序冲突。",
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "A 等 B、B 等 A，形成了死锁环，InnoDB 会回滚其中一个事务打破等待。",
+        "scores": [
+          1,
+          0,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "受害事务被整体回滚后，只执行最后一条语句够吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "这只是正常等待，双方什么都不做，最终就会各自完成。",
+        "scores": [
+          0,
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "在循环等待中，单纯等待怎样产生一个能先完成的事务？"
+      }
+    ]
+  },
+  {
+    "key": "DT08",
+    "topic": "数据库事务",
+    "title": "MySQL 8.4 · 死锁处理与一致加锁顺序（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks-handling.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · MySQL死锁了怎么办",
+        "url": "https://xiaolincoding.com/mysql/lock/deadlock.html"
+      }
+    ],
+    "concept": "死锁处理与重试",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "MySQL 8.4、InnoDB：两个选课事务都要更新课程主键 10 和 20。A 先锁 10 再申请 20，B 已锁 20 再申请 10，形成等待环，默认死锁检测开启。数据库会怎样打破等待？失败事务应该只重发第二次更新吗？后续如何调整这两行的访问顺序？",
+    "hint": "将数据库终止一个事务后的状态，与应用重新执行的范围对应起来。",
+    "points": [
+      {
+        "answer": "这属于循环等待的死锁，InnoDB 会选择并回滚一个事务，从而让另一个有机会继续。",
+        "mistake": "这是普通锁等待，数据库绝不会终止任何事务。",
+        "followUp": "两条互相依赖的等待组成环后，数据库怎样解除？",
+        "clarify": "双方都不能完成时，为什么只是普通的单向锁等待？"
+      },
+      {
+        "answer": "收到死锁错误的受害事务应重新执行整个事务及业务校验，并限制重试；仅重发第二条更新不能恢复被回滚的第一条修改。",
+        "mistake": "只补发第二次更新就等价于完整重试选课事务。",
+        "followUp": "第一条更新也被回滚后，只补第二条能保持业务一致吗？",
+        "clarify": "数据库是否会替应用保留已经回滚的第一条修改？"
+      },
+      {
+        "answer": "所有这类操作统一按课程主键顺序加锁，例如都先锁 10 再锁 20，可以降低这一类死锁风险。",
+        "mistake": "让每个事务自己随意决定访问顺序就不会死锁。",
+        "followUp": "A 和 B 怎样约定共同的加锁顺序？",
+        "clarify": "两个事务继续采用相反顺序，会不会重现同一个等待环？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "数据库发现环后会牺牲一个事务并回滚。失败的请求要重新开始整个选课事务，重做校验和两次修改，不能只补最后一条，也不能无限重试。以后都先拿十号课程的锁再拿二十号，可以减少这类死锁。",
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "这已经形成死锁，InnoDB 会回滚其中一个事务，让等待环断开。",
+        "scores": [
+          1,
+          0,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "第一条更新也被回滚后，只补第二条能保持业务一致吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "数据库绝不会回滚任何事务，双方继续等待就行。",
+        "scores": [
+          0,
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "双方都不能完成时，为什么只是普通的单向锁等待？"
+      }
+    ]
+  },
+  {
+    "key": "DT09",
+    "topic": "MySQL 索引",
+    "title": "MySQL 8.4 · EXPLAIN输出字段（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/explain-output.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · 索引常见面试题",
+        "url": "https://xiaolincoding.com/mysql/index/index_interview.html"
+      }
+    ],
+    "concept": "执行计划判读",
+    "difficulty": "基础",
+    "kind": "SQL 阅读",
+    "prompt": "MySQL 8.4 的一条普通 EXPLAIN（不是 EXPLAIN ANALYZE）显示：possible_keys=idx_user,idx_status，key=idx_user，rows=120。能否说这次计划同时使用了两个索引，而且实际一定扫描了 120 行？应该如何解释这三个字段？",
+    "hint": "区分可选索引、计划选中的索引和估算行数。",
+    "points": [
+      {
+        "answer": "possible_keys 列出可能用于查找的索引，key 表示该计划选择的索引；此处选择的是 idx_user，不能由 possible_keys 推断同时用了两个索引。",
+        "mistake": "possible_keys 有两个名字，就说明两个索引一定同时使用。",
+        "followUp": "判断这条计划选中哪个索引，应看哪个字段？",
+        "clarify": "可能使用的索引与实际选择的索引是同一含义吗？"
+      },
+      {
+        "answer": "对于 InnoDB，普通 EXPLAIN 的 rows 是优化器估计需要检查的行数，不是本次执行实际扫描行数的测量结果。",
+        "mistake": "rows=120 是这次查询已经实际扫描了 120 行的证明。",
+        "followUp": "普通 EXPLAIN 的 rows 是估算还是实际执行测量？",
+        "clarify": "没有运行实际查询的普通 EXPLAIN 能保证每次真实扫描恰好 120 行吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "两个 possible_keys 只是候选；这一计划选的是 key 列里的 idx_user。rows 一百二十是估计检查的行数，不能当成这次真正执行后的实测值。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "实际选择看 key，所以这里计划用 idx_user，另外两个名字只是候选列表。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "普通 EXPLAIN 的 rows 是估算还是实际执行测量？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "候选列表有两个索引，因此这次一定把两个索引一起用了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "可能使用的索引与实际选择的索引是同一含义吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT10",
+    "topic": "MySQL 索引",
+    "title": "MySQL 8.4 · EXPLAIN输出字段（自编摘要）",
+    "url": "https://dev.mysql.com/doc/refman/8.4/en/explain-output.html",
+    "inspiration": [
+      {
+        "title": "小林 coding · 索引常见面试题",
+        "url": "https://xiaolincoding.com/mysql/index/index_interview.html"
+      }
+    ],
+    "concept": "执行计划判读",
+    "difficulty": "基础",
+    "kind": "SQL 阅读",
+    "prompt": "MySQL 8.4、InnoDB：普通 EXPLAIN 一张商品表的结果为 possible_keys=idx_category，key=NULL，type=ALL，rows=8000。开发者据此说“已经使用分类索引，而且确实读了八千行”。这两部分判断是否成立？",
+    "hint": "不要把候选项当成已选择项，也不要把估算当成执行记录。",
+    "points": [
+      {
+        "answer": "possible_keys 中出现 idx_category 只说明它是候选；该行 key=NULL 且 type=ALL 表示此计划采用全表扫描，并未选择该索引作为访问路径。",
+        "mistake": "possible_keys 列出 idx_category 就证明已经用上分类索引。",
+        "followUp": "key=NULL、type=ALL 与候选索引列表分别说明什么？",
+        "clarify": "当 key 没有选中索引时，候选列表能证明已经用上吗？"
+      },
+      {
+        "answer": "rows=8000 是普通 EXPLAIN 对需要检查行数的估计，不能据此断言实际执行一定读了八千行。",
+        "mistake": "rows=8000 是实际执行恰好读了八千行的精确记录。",
+        "followUp": "这个 rows 数字是否来自实际执行查询？",
+        "clarify": "优化器估计行数是否总和实际读取行数完全一致？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "分类索引只是候选，key 是空并且访问类型是 ALL，这个计划走的是全表扫描。八千也只是估计要检查的行数，不能当成查询实际执行过并扫描八千行的证据。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "索引只是候选；这里 key 为空、type 是 ALL，因此选择的是全表扫描。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "这个 rows 数字是否来自实际执行查询？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "只要 possible_keys 不为空，就已经证明查询使用了其中的索引。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "当 key 没有选中索引时，候选列表能证明已经用上吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT11",
+    "topic": "Redis",
+    "title": "Redis · 事务中的执行期错误（自编摘要）",
+    "url": "https://redis.io/docs/latest/develop/using-commands/transactions/",
+    "inspiration": [
+      {
+        "title": "JavaGuide · Redis常见面试题总结（下）· Redis事务",
+        "url": "https://javaguide.cn/database/redis/redis-questions-02.html"
+      }
+    ],
+    "concept": "事务执行期错误",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "Redis 7 单实例，相关键起初不存在，无其他客户端修改。依次输入 MULTI、SET stock 3、LPUSH stock item、SET receipt ok，三条命令都成功返回 QUEUED，随后 EXEC。第二条因为键类型不符而报错。最终 stock 和 receipt 分别是什么？这次错误会让其他命令一起回滚吗？",
+    "hint": "题目明确命令已经入队，区分执行期错误与入队期错误。",
+    "points": [
+      {
+        "answer": "SET stock 3 已成功执行，LPUSH 对字符串键报 WRONGTYPE，不会将 stock 改成列表，也不会撤销此前 SET；stock 仍是字符串 3。",
+        "mistake": "LPUSH 报错会把之前 SET stock 3 撤销，stock 恢复不存在。",
+        "followUp": "执行期的类型错误会把前一条已经成功的 SET 撤回吗？",
+        "clarify": "Redis 的这类执行期错误是否提供关系型事务式回滚？"
+      },
+      {
+        "answer": "执行期单条命令失败不会停止队列中其他命令，SET receipt ok 仍会执行，receipt 为字符串 ok。",
+        "mistake": "LPUSH 一报错，后面的 SET receipt 就必然不执行。",
+        "followUp": "错误命令后面已经入队的 SET receipt 还会执行吗？",
+        "clarify": "Redis 会因为一个执行期命令错误而停止剩余队列吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "stock 是字符串三。LPUSH 类型不对会失败，但之前的 SET 不会回滚。后面的 SET 仍然执行，所以 receipt 是 ok，这里不是整笔事务失败后全部撤销。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "stock 仍是字符串三，LPUSH 类型错误不能把它变列表，也不会撤销前面的 SET。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "错误命令后面已经入队的 SET receipt 还会执行吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "一条命令报错会整笔回滚，所有键都恢复不存在。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "Redis 的这类执行期错误是否提供关系型事务式回滚？"
+      }
+    ]
+  },
+  {
+    "key": "DT12",
+    "topic": "Redis",
+    "title": "Redis · 事务中的执行期错误（自编摘要）",
+    "url": "https://redis.io/docs/latest/develop/using-commands/transactions/",
+    "inspiration": [
+      {
+        "title": "JavaGuide · Redis常见面试题总结（下）· Redis事务",
+        "url": "https://javaguide.cn/database/redis/redis-questions-02.html"
+      }
+    ],
+    "concept": "事务执行期错误",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "Redis 7 单实例、profile 和 marker 两个键起初不存在。MULTI 后依次排入 SET profile student、HSET profile name Alice、SET marker done，均返回 QUEUED，再执行 EXEC。HSET 因 profile 已是字符串报 WRONGTYPE，无其他客户端修改。EXEC 后两个键的类型和值是什么？剩余命令会被取消吗？",
+    "hint": "这是执行阶段才发现的类型冲突，不是命令无法入队。",
+    "points": [
+      {
+        "answer": "profile 保持 SET 建立的字符串 student；HSET 因类型不符失败，不会改成哈希，也不会撤销此前成功的 SET。",
+        "mistake": "HSET 失败会让 profile 退回到键不存在的状态。",
+        "followUp": "HSET 类型错误后，之前写入的字符串还在吗？",
+        "clarify": "执行期错误会自动撤销此前已成功的 Redis 命令吗？"
+      },
+      {
+        "answer": "后面的 SET marker done 仍然执行，marker 是字符串 done；执行期错误不会自动取消剩余队列。",
+        "mistake": "出错后剩下的 SET marker 会被取消。",
+        "followUp": "marker 对应的命令排在错误命令后，还会不会执行？",
+        "clarify": "单条命令报错就必然中断 EXEC 中所有后续命令吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "profile 还是字符串 student，HSET 对它操作失败但不回滚前面的写入。后面的 SET marker 会接着执行，所以 marker 是字符串 done。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "profile 还是 student 这个字符串，不会因为 HSET 失败而被删除或者变成哈希。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "marker 对应的命令排在错误命令后，还会不会执行？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "只要 HSET 失败，前后所有操作都回滚，两个键都不存在。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "执行期错误会自动撤销此前已成功的 Redis 命令吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT13",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.1 · 等价类划分（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "等价类代表值",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编预约规格：参数 count 已经过类型检查，只可能是整数；允许 1 至 6（含两端），小于 1 或大于 6 都拒绝。本题只检查按有效范围、过小、过大三个等价类设计代表值，不要求边界值测试。怎样用最少的代表值覆盖这三个类？为什么只测 2、3、4 不够？",
+    "hint": "不同数字可能仍在同一个等价类中，关键是覆盖类。",
+    "points": [
+      {
+        "answer": "应覆盖三个非空互不重叠的整数类：1至6、小于1、大于6，每类选一个代表并标明预期；如 3通过、-2拒绝、9拒绝。其他落在对应类的值同样可接受。",
+        "mistake": "2、3、4 是三个不同数字，因此足以覆盖三个等价类。",
+        "followUp": "三个测试值分别属于哪三类，预期是什么？",
+        "clarify": "值不同就一定属于不同的等价类吗？"
+      },
+      {
+        "answer": "2、3、4 都落在有效类，只能覆盖一类，未覆盖过小和过大这两个无效类。",
+        "mistake": "只要有效值测过三次，就等同于测试了无效类。",
+        "followUp": "只测 2、3、4 时，哪两类还没有样例？",
+        "clarify": "有效区间内部的三个值能代表区间外的两种情况吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "我会选三、负二和九，预期分别通过、拒绝、拒绝，对应有效、太小、太大三类。二三四虽然各不相同，但都在有效范围，漏掉了两个无效类。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "我选三通过、负二拒绝、九拒绝，分别代表允许区间、过小和过大。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "只测 2、3、4 时，哪两类还没有样例？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "二三四三个数字各测一次就覆盖了全部三个类。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "值不同就一定属于不同的等价类吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT14",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.1 · 等价类划分（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "等价类代表值",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编图片上传规格：size 已保证为整数 KB；允许 100 至 500（含两端），小于 100 或大于 500 都拒绝。本题只要求覆盖有效、过小、过大三个等价类，不要求边界值测试。请选三个代表值并给预期。只选 200、300、400 会漏什么？",
+    "hint": "先划分处理方式相同的输入集合，再从各集合选值。",
+    "points": [
+      {
+        "answer": "应分别选择有效区间、低于100、高于500各一个整数代表，并标明通过或拒绝，如 250通过、50拒绝、700拒绝；同类其他代表值也可。",
+        "mistake": "200、300、400 三个值分布较开，因此覆盖了三个类。",
+        "followUp": "三个代表值应分别来自哪些范围？",
+        "clarify": "数值分布得开就代表覆盖了不同的处理类别吗？"
+      },
+      {
+        "answer": "200、300、400 都属于有效类，缺少过小和过大的无效类，不能宣称三个类已全部覆盖。",
+        "mistake": "多个有效值可以自动覆盖所有无效情况。",
+        "followUp": "只用这三个有效值，哪些拒绝路径没测到？",
+        "clarify": "有效值越多就能保证大小越界的拒绝路径被执行吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "可以用二百五十通过、五十拒绝、七百拒绝，分别覆盖正常、过小和过大。只测二百三百四百仍然都是正常上传，两个拒绝类别都没走到。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "三个样例选二百五十、五十、七百，预期为通过、拒绝、拒绝。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "只用这三个有效值，哪些拒绝路径没测到？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "二百三百四百已经是三个不同值，所以三个等价类都测试到了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "数值分布得开就代表覆盖了不同的处理类别吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT15",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.4 · 状态迁移测试（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "合法与非法状态迁移",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编订单规格：初始为待支付，只有“待支付收到支付成功→已支付”和“待支付收到取消→已取消”两条合法迁移。已支付、已取消均为终态，任何后续支付或取消事件都应拒绝并保持状态。请分别设计两个独立订单的测试序列，覆盖两条合法迁移，并各检查一个终态非法事件。",
+    "hint": "每条序列从新订单开始，检查事件前后的状态和拒绝结果。",
+    "points": [
+      {
+        "answer": "用新订单从待支付触发支付成功，断言状态变为已支付；再发支付或取消中的任一事件，断言被拒绝且仍为已支付。",
+        "mistake": "订单已支付后再次取消应当无条件变成已取消。",
+        "followUp": "支付终态再收到一个事件时，应检查哪些结果？",
+        "clarify": "规格允许已支付订单再迁移到已取消吗？"
+      },
+      {
+        "answer": "用另一个新订单从待支付触发取消，断言状态变为已取消；再发支付或取消中的任一事件，断言被拒绝且仍为已取消。",
+        "mistake": "同一个已支付订单继续取消，就足以覆盖待支付到已取消的路径。",
+        "followUp": "如何独立覆盖待支付到已取消以及该终态的非法事件？",
+        "clarify": "从已支付触发取消与从待支付触发取消是同一条迁移吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "第一张新单先支付，检查变成已支付，再点取消，应该被拒绝且还是已支付。第二张新单直接取消，检查已取消，再收到支付成功，应该拒绝并保持已取消。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "先建新单支付，确认已支付，然后再取消应被拒绝，状态还得是已支付。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "如何独立覆盖待支付到已取消以及该终态的非法事件？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "支付后的订单再取消应当直接变成已取消，这样就把两条合法路径都走完了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "规格允许已支付订单再迁移到已取消吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT16",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.4 · 状态迁移测试（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "合法与非法状态迁移",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编申请规格：初始为待审核；“批准→已通过”“拒绝→已拒绝”是从待审核出发的仅有两条合法迁移。两个结果都是终态，后续批准或拒绝事件应报不允许并保持原状态。请用两个独立申请覆盖两条合法迁移，并各验证一个终态非法事件。",
+    "hint": "通过两个新对象覆盖分支，不能从一个终态直接接另一个分支。",
+    "points": [
+      {
+        "answer": "新申请由待审核批准为已通过，再发送批准或拒绝中的任一事件，验证操作被拒绝且状态保持已通过。",
+        "mistake": "已通过的申请收到拒绝后可以直接变为已拒绝。",
+        "followUp": "批准后的终态再收到事件，应断言状态如何？",
+        "clarify": "本规格把已通过定义为终态，还能直接改成已拒绝吗？"
+      },
+      {
+        "answer": "另一个新申请由待审核拒绝为已拒绝，再发送批准或拒绝中的任一事件，验证被拒绝且仍为已拒绝。",
+        "mistake": "只在同一个申请上反复批准，就可以覆盖拒绝分支。",
+        "followUp": "另一条从待审核到已拒绝的迁移怎样独立验证？",
+        "clarify": "重复测试批准事件会实际经过拒绝分支吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "第一个新申请批准后应该已通过，再发拒绝要报不允许且仍已通过。另建一个申请直接拒绝，确认已拒绝，再发批准也要报不允许并保持已拒绝。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "新申请先批准，确认已通过，再发拒绝，必须拒绝操作并保持已通过。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "另一条从待审核到已拒绝的迁移怎样独立验证？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "已通过再收到拒绝，就应该直接改成已拒绝。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "本规格把已通过定义为终态，还能直接改成已拒绝吗？"
+      }
+    ]
+  },
+  {
+    "key": "DT17",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.3 · 决策表测试（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "布尔条件决策表",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编预约规则只有两个独立布尔条件：账号已认证、当前有空位。四种组合都可能发生；仅当两个条件都为真时允许预约，其他情况拒绝，不存在隐藏规则。请列出完整未合并决策表的四种输入与结果。只测试“全真”和“全假”够吗？",
+    "hint": "独立的两个布尔条件有四种组合，保留两种混合情况。",
+    "points": [
+      {
+        "answer": "完整四列为：已认证且有空位→允许；已认证但无空位→拒绝；未认证但有空位→拒绝；未认证且无空位→拒绝。",
+        "mistake": "全真和全假两列就等于完整四种组合。",
+        "followUp": "两个条件一真一假时，各应该是什么结果？",
+        "clarify": "两个独立布尔条件为什么只有两种组合？"
+      },
+      {
+        "answer": "只测全真和全假会漏掉两种一真一假的可行组合，不能证明两个必要条件都分别被正确检查。",
+        "mistake": "只要全假被拒绝，就能证明系统分别检查了两个条件。",
+        "followUp": "漏掉混合组合可能掩盖哪类条件检查错误？",
+        "clarify": "如果系统只检查空位不检查认证，全真与全假两例能发现吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "真真允许，真假、假真、假假都拒绝。只有两个极端不够，两个混合情况也要测，否则实现可能只检查了一个条件，我们也看不出来。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "四种组合里只有真真允许，真假、假真、假假都拒绝。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "漏掉混合组合可能掩盖哪类条件检查错误？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "两个布尔条件只有全真和全假两种输入，所以两条测试就是完整覆盖。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "两个独立布尔条件为什么只有两种组合？"
+      }
+    ]
+  },
+  {
+    "key": "DT18",
+    "topic": "软件测试",
+    "title": "ISTQB CTFL 4.0.1 §4.2.3 · 决策表测试（自编规格）",
+    "url": "https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf",
+    "inspiration": [],
+    "concept": "布尔条件决策表",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "自编优惠券规则只有两个独立布尔条件：优惠券未过期、订单达到使用门槛。四种组合都可出现，且只有两者同时满足才抵扣，其他均不抵扣。列出未合并的四列决策表。若已有“全满足可抵扣”和“全不满足不可抵扣”两条用例，还缺哪类验证？",
+    "hint": "要验证每个条件都必要，不能只看两个极端组合。",
+    "points": [
+      {
+        "answer": "四列分别为：未过期且达门槛→抵扣；未过期但未达门槛→不抵扣；已过期但达门槛→不抵扣；已过期且未达门槛→不抵扣。",
+        "mistake": "满足任一个条件都应当抵扣。",
+        "followUp": "两个条件只有一个满足时，分别能否抵扣？",
+        "clarify": "规则要求同时满足，为什么只满足一个也可以？"
+      },
+      {
+        "answer": "还需覆盖两种一真一假的组合；只测全满足与全不满足，无法发现仅检查有效期或仅检查门槛的错误实现。",
+        "mistake": "全不满足时不抵扣就足以证明每个条件都检查到了。",
+        "followUp": "两个混合组合可以揭示只检查一个条件的实现吗？",
+        "clarify": "如果程序完全漏了门槛校验，已有两个极端用例一定能测出来吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "未过期又达门槛才抵扣；未过期但不达门槛、过期但达门槛、两项都不满足，都不抵扣。还要补两个一真一假的组合，不然程序只看有效期也可能通过原来的两个例子。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "真真抵扣，真假、假真、假假都不抵扣。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "两个混合组合可以揭示只检查一个条件的实现吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "只要未过期或者达到门槛，就应抵扣。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "规则要求同时满足，为什么只满足一个也可以？"
+      }
+    ]
+  },
+  {
+    "key": "DT19",
+    "topic": "软件测试",
+    "title": "Stripe · 幂等请求机制参考（自编规格）",
+    "url": "https://docs.stripe.com/api/idempotent_requests",
+    "inspiration": [],
+    "concept": "幂等重试验证",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "自编订单接口约定：在约定有效期内，相同 requestId 和相同参数的重复请求返回同一个 orderId，业务上只创建一笔订单、扣一次库存；同一 requestId 携带不同商品参数必须拒绝。请设计“服务端首次已成功提交，但响应丢失后客户端重试”的测试，并说明怎样检查副作用及参数冲突。",
+    "hint": "超时不等于服务端未成功，检查响应之外的业务记录。",
+    "points": [
+      {
+        "answer": "先让首个请求在服务端完成提交但丢失响应，再在有效期内用相同 requestId 与相同参数重试，验证返回同一个 orderId。",
+        "mistake": "丢失响应后应更换 requestId 重试，仍可检验原请求幂等性。",
+        "followUp": "怎样确保重试代表同一次业务请求，而不是新建一次？",
+        "clarify": "更换 requestId 后，服务端依据什么认出原请求？"
+      },
+      {
+        "answer": "核对数据库中的订单记录和库存前后变化，确认只有一笔订单且仅扣一次库存；两个成功响应本身不足以证明副作用没有重复。",
+        "mistake": "重试返回成功就足以证明库存没有被重复扣减。",
+        "followUp": "除了看接口响应，还需检查哪些业务记录？",
+        "clarify": "两次都返回成功，能排除背后实际写入了两笔订单吗？"
+      },
+      {
+        "answer": "另测在同一有效期内复用该 requestId 但更换商品参数，验证被拒绝且不会新增订单或再次扣库存。",
+        "mistake": "同一 requestId 修改商品参数也应直接创建新订单。",
+        "followUp": "相同标识却不同商品参数时，接口应当怎样处理？",
+        "clarify": "规格允许相同 requestId 代表两种不同的下单意图吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "我先让第一笔在服务端落库，再模拟响应没到客户端，用原来的 requestId 和参数重试，比较订单号是否还是同一个。然后查订单只有一条、库存只减一次，不能只看成功响应。还会保留这个标识换一个商品再请求，应被拒绝，订单和库存都不能再变。",
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "先确保首笔服务端成功但丢响应，再用同一个 requestId 和相同参数重发，确认返回的 orderId 不变。",
+        "scores": [
+          1,
+          0,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "除了看接口响应，还需检查哪些业务记录？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "客户端没收到响应就说明服务端失败了，应当换一个 requestId 直接再下单。",
+        "scores": [
+          0,
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "更换 requestId 后，服务端依据什么认出原请求？"
+      }
+    ]
+  },
+  {
+    "key": "DT20",
+    "topic": "软件测试",
+    "title": "Stripe · 幂等请求机制参考（自编规格）",
+    "url": "https://docs.stripe.com/api/idempotent_requests",
+    "inspiration": [],
+    "concept": "幂等重试验证",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "自编活动报名接口约定：有效期内相同 requestId、活动和用户参数只建立一条报名记录、占用一次名额，并返回同一 registrationId；同一 requestId 改为另一活动应拒绝。若首次报名已经提交，只是响应在网络中丢失，请设计重试验证。怎样判断没有重复占位，并验证参数冲突？",
+    "hint": "将幂等标识、响应中的业务编号和实际名额变化一起核对。",
+    "points": [
+      {
+        "answer": "使首次报名在服务端成功提交但响应丢失，随后在有效期内用同一 requestId 和同一活动、用户参数重试，断言 registrationId 与首次记录一致。",
+        "mistake": "网络超时就必须换新的 requestId，以便确保仍是同一次报名。",
+        "followUp": "重复请求的哪些字段必须保持一致？",
+        "clarify": "换一个 requestId 后还能直接证明原标识的幂等性吗？"
+      },
+      {
+        "answer": "检查报名表中只有一条该业务记录、可用名额只减少一次，不能仅凭重试响应成功就断言没有重复占位。",
+        "mistake": "返回同一个成功状态码就能证明只占用了一个名额。",
+        "followUp": "怎样从报名记录和名额变化确认没有重复副作用？",
+        "clarify": "成功状态码能直接说明实际占用了几次名额吗？"
+      },
+      {
+        "answer": "复用同一 requestId 改传另一活动，断言请求被拒绝且不新增报名、不额外占位，符合本题的冲突规则。",
+        "mistake": "相同 requestId 改活动仍应被当作新的成功报名。",
+        "followUp": "更换活动却沿用同一标识时，应出现什么结果？",
+        "clarify": "接口约定同一个 requestId 可以对应多个不同活动吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "先模拟服务端报上名了但响应丢掉，再在有效期内保持请求号、用户和活动不变重试，应拿到原报名号。再查报名只有一条、名额只少一个。最后沿用这个请求号改成其他活动，必须拒绝而且不能再生成报名或占名额。",
+        "scores": [
+          1,
+          1,
+          1
+        ],
+        "reason": "用等价表达覆盖所有评分要点，结论和限定条件正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "首次报名确认已提交但没收到响应，再用相同标识和参数重试，核对 registrationId 还是原来的。",
+        "scores": [
+          1,
+          0,
+          0
+        ],
+        "reason": "仅覆盖第一项，其余要求未说明。",
+        "next": "怎样从报名记录和名额变化确认没有重复副作用？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "丢失响应就代表完全没报名成功，换新请求号再报就能证明幂等性。",
+        "scores": [
+          0,
+          0,
+          0
+        ],
+        "reason": "关键结论错误，其他要点未正确覆盖。",
+        "next": "换一个 requestId 后还能直接证明原标识的幂等性吗？"
+      }
+    ]
+  }
+]

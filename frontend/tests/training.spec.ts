@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { boundaryQuestion, checkWidth, register, submit } from './student-helpers'
+import {
+  boundaryQuestion,
+  checkWidth,
+  directionQuestionCount,
+  readCatalog,
+  register,
+  submit
+} from './student-helpers'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const link = (p: Page, name: string | RegExp) => p.getByRole('link', { name })
@@ -12,10 +19,11 @@ test.afterEach(async ({ page }) => {
 })
 
 test('切换主题和岗位后刷新，在手机上保留方向、范围和题量', async ({ page }) => {
+  const catalog = await readCatalog(page)
   await button(page, '切换到晴空蓝主题').click()
   await button(page, '软件测试').click()
   await page.reload()
-  await expect(page.getByRole('heading', { name: '接口测试基础' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '软件测试面试' })).toBeVisible()
   await expect(button(page, '切换到极光主题')).toBeVisible()
   await expect(page.getByText('2 道主问题')).toBeVisible()
   for (const width of [320, 390, 768]) {
@@ -25,17 +33,17 @@ test('切换主题和岗位后刷新，在手机上保留方向、范围和题�
   await link(page, '进入面试准备').click()
   await expect(page.getByLabel('求职方向')).toHaveValue('软件测试')
   await expect(page.getByLabel('主问题数量')).toHaveValue('2')
-  await expect(page.getByText('可用 8 题')).toBeVisible()
+  await expect(page.getByText(`可用 ${directionQuestionCount(catalog, '软件测试')} 题`)).toBeVisible()
   for (const width of [768, 390, 320]) {
     await page.setViewportSize({ width, height: 830 })
     await checkWidth(page)
   }
   await link(page, '返回首页').click()
-  await expect(page.getByRole('heading', { name: '接口测试基础' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '软件测试面试' })).toBeVisible()
   await button(page, '前端开发').click()
-  await expect(page.getByRole('heading', { name: '前端网络基础' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '前端开发面试' })).toBeVisible()
   await link(page, '进入面试准备').click()
-  await expect(page.getByText('可用 6 题')).toBeVisible()
+  await expect(page.getByText(`可用 ${directionQuestionCount(catalog, '前端开发')} 题`)).toBeVisible()
 })
 
 test('确认岗位匹配、清除过期结果，按手选考点开场且不显示辅导提示', async ({ page }) => {
@@ -192,16 +200,22 @@ test('切换方向更新内置示例，手填的描述保持原样，首页沿�
   const local = page.getByLabel('仅按关键词匹配')
   await expect(page.getByText(/仅按关键词匹配|当前使用关键词匹配/)).toBeVisible()
   if (await local.isVisible()) await local.check()
-  for (const [d, count, gap] of [
-    ['前端开发', 2, 'JavaScript'],
-    ['数据库开发', 3, 'MongoDB'],
-    ['软件测试', 3, '自动化测试']
+  for (const [d, count, sample, gap] of [
+    ['前端开发', 4, 'JavaScript', ''],
+    ['数据库开发', 3, 'MongoDB', 'MongoDB'],
+    ['软件测试', 3, '自动化测试', '自动化测试']
   ] as const) {
     await direction.selectOption(d)
-    await expect(text).toHaveValue(new RegExp(gap))
+    await expect(text).toHaveValue(new RegExp(sample))
     await button(page, '匹配考点').click()
     await expect(page.getByText('匹配到 ' + count + ' 个考点')).toBeVisible()
-    await expect(page.locator('.job-plan .tag.amber').filter({ hasText: gap })).toBeVisible()
+    if (gap) {
+      await expect(page.locator('.job-plan .tag.amber').filter({ hasText: gap })).toBeVisible()
+    } else {
+      await expect(page.locator('.match-line').filter({ hasText: 'JavaScript' })).toHaveCount(1)
+      await expect(page.locator('.match-line').filter({ hasText: 'Vue' })).toHaveCount(1)
+      await expect(page.locator('.job-plan .tag.amber')).toHaveCount(0)
+    }
   }
   await text.fill('我自己粘贴的岗位要求，不要替换。')
   await direction.selectOption('数据库开发')

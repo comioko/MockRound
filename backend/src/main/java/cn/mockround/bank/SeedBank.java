@@ -25,18 +25,21 @@ public class SeedBank implements ApplicationRunner {
     private final BankService bank;
     private final Json json;
     private final JdbcClient db;
+    private final CuratedBank curated;
 
-    public SeedBank(BankService bank, Json json, JdbcClient db) {
+    public SeedBank(BankService bank, Json json, JdbcClient db, CuratedBank curated) {
         this.bank = bank;
         this.json = json;
         this.db = db;
+        this.curated = curated;
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = IOException.class)
     public void run(ApplicationArguments args) throws IOException {
         load("core-01", "questions.json");
         load("core-02", "questions-extension.json");
+        curated.load();
     }
 
     private void load(String batch, String resource) throws IOException {

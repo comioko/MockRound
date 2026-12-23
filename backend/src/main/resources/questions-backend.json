@@ -1,0 +1,1546 @@
+[
+  {
+    "key": "BE01",
+    "topic": "Java 基础",
+    "title": "Java 21 JLS · 方法实参求值与形参赋值（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.12.4.5",
+    "inspiration": [
+      {
+        "title": "Java 值传递详解 | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/why-there-only-value-passing-in-java.html"
+      }
+    ],
+    "concept": "引用参数的值传递",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "Java 21 中，Student 有可写的 name 字段。调用前 Student s = new Student(\"原名\")；rename(s) 的方法体依次执行 p.name = \"已改\"; p = new Student(\"新建\");。没有其他操作。方法返回后，s.name 是什么？s 是否改指向了新对象？请解释。",
+    "hint": "区分“通过引用改对象”与“给形参重新赋引用”。",
+    "points": [
+      {
+        "answer": "s.name 为“已改”，因为形参 p 起初与 s 指向同一个对象。",
+        "mistake": "修改形参指向对象的字段不会影响调用方看到的字段。",
+        "followUp": "形参最开始访问的是哪个对象，字段修改落在哪里？",
+        "clarify": "p 与 s 最开始是否指向两个不同的 Student 对象？"
+      },
+      {
+        "answer": "s 仍指向原对象；p 得到的是引用值的副本，给 p 重新赋值不改变调用方变量 s。",
+        "mistake": "给 p 重新赋新对象后，s 也必然改指向新对象。",
+        "followUp": "给 p 重新赋值时，调用方变量 s 本身会被改写吗？",
+        "clarify": "方法收到的是调用方变量本身，还是该变量中引用值的副本？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "返回后名字是已改。开始时两个引用指向同一个学生，所以改字段能看见；后面的 new 只让局部形参换了对象，外面的 s 没换。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "结果、共享对象与引用值副本均说明。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "名字会显示已改，因为第一次修改的就是原来的学生对象。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "解释了字段结果，未解释重新赋值及参数传递。",
+        "next": "给 p 重新赋值时，调用方变量 s 本身会被改写吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "名字最后会是新建，参数是引用传递，所以 s 跟着 p 一起换了对象。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误将引用值副本当成调用方变量本身，输出也错误。",
+        "next": "方法收到的是调用方变量本身，还是该变量中引用值的副本？"
+      }
+    ]
+  },
+  {
+    "key": "BE02",
+    "topic": "Java 基础",
+    "title": "Java 21 JLS · 数组引用参数（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.12.4.5",
+    "inspiration": [
+      {
+        "title": "Java 值传递详解 | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/why-there-only-value-passing-in-java.html"
+      }
+    ],
+    "concept": "引用参数的值传递",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "Java 21 中，调用前 int[] a = {10}。change(a) 的方法体依次执行 p[0] = 20; p = new int[]{30};。没有其他操作。返回后 a[0] 是多少，a 指向哪个数组？为什么？",
+    "hint": "数组本身是对象，先看元素写入，再看形参重新赋值。",
+    "points": [
+      {
+        "answer": "a[0] 为 20，第一次元素写入作用于调用方传入的原数组。",
+        "mistake": "方法内写数组元素只能影响形参，原数组仍为 10。",
+        "followUp": "p[0] 的赋值写进了哪个数组？",
+        "clarify": "调用开始时 p 和 a 引用的数组是否相同？"
+      },
+      {
+        "answer": "a 仍指向原数组；p 接收引用值副本，后续给 p 赋新数组不会更改 a。",
+        "mistake": "执行 p = new int[]{30} 会让调用方的 a 自动改指向新数组。",
+        "followUp": "后面创建的新数组会自动替换 a 保存的引用吗？",
+        "clarify": "给局部形参赋值与给调用方变量赋值是同一件事吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "还是原来的数组，里面第一个数变成了二十。传过去的是数组引用的副本，能沿着它改元素，但给 p 换引用不会把 a 也换掉。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确区分共享数组内容与局部引用重新赋值。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "a 的第一个元素是二十，修改发生在调用时传进去的那个数组上。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明元素变化，未说明形参重绑定不能改变 a。",
+        "next": "后面创建的新数组会自动替换 a 保存的引用吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "a 会变成后面创建的数组，所以第一个元素是三十。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "元素结果与引用指向均错误。",
+        "next": "给局部形参赋值与给调用方变量赋值是同一件事吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE03",
+    "topic": "Java 基础",
+    "title": "Java 21 Object · 相等与哈希码契约（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(中) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-02.html"
+      }
+    ],
+    "concept": "equals 与 hashCode 契约",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "校园借书系统的 StudentId 类按学号重写了 equals，没有重写 hashCode，且未继承其他自定义 hashCode。两个新建对象学号相同。仅这样实现能保证满足 equals/hashCode 契约吗？两个不相等对象的哈希码又是否必须不同？",
+    "hint": "区分“相等一定要求什么”和“哈希相同能否反推相等”。",
+    "points": [
+      {
+        "answer": "仅重写 equals 不能保证满足契约；按 equals 相等的对象必须产生相同哈希码，应按相同的相等依据实现一致的 hashCode。",
+        "mistake": "只要 equals 相等，Object 默认 hashCode 就保证自动改为同一个值。",
+        "followUp": "按学号相等的两个对象，对 hashCode 有什么一致性要求？",
+        "clarify": "重写 equals 会自动重写继承来的 hashCode 实现吗？"
+      },
+      {
+        "answer": "不相等对象允许哈希码相同；哈希碰撞本身不违反 Object 的契约。",
+        "mistake": "只要两个对象不相等，它们的哈希码就必须不同。",
+        "followUp": "两个不相等对象是否允许产生相同哈希码？",
+        "clarify": "哈希碰撞是否意味着 Object 契约一定被破坏？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "不能只改 equals 就算完成。学号相等时哈希也要一致，所以应一起按学号实现。反过来不要求成立，不同学号碰到同一个哈希值是允许的。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "说明单向约束及一致实现，不将碰撞误判为违约。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "学号相同的对象需要相同哈希码，应该按学号一起实现 hashCode，单改 equals 不够。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖相等推出相同哈希，未回答不相等时的约束。",
+        "next": "两个不相等对象是否允许产生相同哈希码？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "只重写 equals 就行，默认哈希会跟着学号变；不同对象的哈希码也绝不会相同。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误解默认实现及哈希碰撞。",
+        "next": "重写 equals 会自动重写继承来的 hashCode 实现吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE04",
+    "topic": "Java 基础",
+    "title": "Java 21 Object · 业务值对象的相等性（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Object.html",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(中) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-02.html"
+      }
+    ],
+    "concept": "equals 与 hashCode 契约",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "课程系统把 CourseKey 的相等规则定义为“课程代码和学期都相同”。有人让 equals 比较这两个字段，却让 hashCode 使用每次创建对象时随机生成的实例编号。这样能否保证契约？若两个不相等 CourseKey 恰好哈希相同，是否就违反契约？",
+    "hint": "相等依据与哈希依据必须协调，但哈希不必一一对应。",
+    "points": [
+      {
+        "answer": "不能保证契约；相等的 CourseKey 必须返回相同哈希码，随机实例编号不能保证这一点，应使用与课程代码和学期相容的哈希实现。",
+        "mistake": "相等的 CourseKey 可以因为实例编号不同而返回不同哈希码。",
+        "followUp": "业务上相等的两个 CourseKey，哈希码必须满足什么关系？",
+        "clarify": "实例编号参与哈希后，两个业务相等对象还一定有相同哈希吗？"
+      },
+      {
+        "answer": "不相等的 CourseKey 可以哈希相同，这种碰撞本身不违反契约。",
+        "mistake": "哈希相同就必须 equals 相等，否则实现一定非法。",
+        "followUp": "哈希相同是否要求 equals 也必须返回 true？",
+        "clarify": "哈希码的值域是否要求给每个不同对象一个唯一值？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "这个编号不是相等规则的一部分，会让业务相等的键算出不一致的哈希，所以不能这样保证契约。可以按课程和学期生成哈希。不同键撞到一个哈希值则不算违约。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "解释相等对象哈希一致及允许碰撞。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "随机实例编号不合适，两个课程和学期相同的键应该得到相同哈希码。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "指出不一致风险，未说明非相等对象可碰撞。",
+        "next": "哈希相同是否要求 equals 也必须返回 true？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "只要实例编号不一样，业务相等的键也应该有不同哈希；哈希相同才属于错误。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "将相等一致性与碰撞关系全部反转。",
+        "next": "业务上相等的两个 CourseKey，哈希码必须满足什么关系？"
+      }
+    ]
+  },
+  {
+    "key": "BE05",
+    "topic": "Java 基础",
+    "title": "Java 21 String · 不可变字符串（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(中) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-02.html"
+      }
+    ],
+    "concept": "String 不可变与返回值",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "Java 21 中执行 String title = \"旧书\"; String alias = title; String changed = title.replace(\"旧\", \"新\");，此后没有赋值。title、alias、changed 的文本内容分别是什么？请用 String 的特性解释。",
+    "hint": "观察 replace 的返回值是否赋回了 title。",
+    "points": [
+      {
+        "answer": "title 和 alias 的内容仍为“旧书”。",
+        "mistake": "replace 会原地把 title 和 alias 的内容都改成“新书”。",
+        "followUp": "没有给 title 重新赋值时，它和 alias 的文本会变化吗？",
+        "clarify": "这里调用 replace 是修改原字符串内容，还是得到处理后的返回值？"
+      },
+      {
+        "answer": "changed 的内容为“新书”；String 内容不可变，replace 的结果通过返回值提供，未改变原字符串。",
+        "mistake": "changed 仍为“旧书”，因为 String 不可变所以 replace 不能产生不同文本。",
+        "followUp": "replace 产生的处理结果由哪个变量接收？",
+        "clarify": "不可变是否意味着任何方法都不能返回另一个内容不同的字符串？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "title 和 alias 都还是旧书，changed 才是新书。字符串本身不能被就地改内容，replace 把结果返回了，这里结果只存进 changed。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "三者内容及不可变机制都正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "title 和 alias 都还是旧书，没有给它们重新赋值。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "准确给出原引用所见内容，未说明结果变量和不可变机制。",
+        "next": "replace 产生的处理结果由哪个变量接收？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "三个都会是新书，因为 replace 直接改了共享的字符串对象。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误认为 String 内容可原地改变。",
+        "next": "这里调用 replace 是修改原字符串内容，还是得到处理后的返回值？"
+      }
+    ]
+  },
+  {
+    "key": "BE06",
+    "topic": "Java 基础",
+    "title": "Java 21 String · concat 返回值（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(中) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-02.html"
+      }
+    ],
+    "concept": "String 不可变与返回值",
+    "difficulty": "基础",
+    "kind": "代码阅读",
+    "prompt": "Java 21 中执行 String tag = \"社团\"; String original = tag; String combined = tag.concat(\"活动\");，随后未重新赋值。tag、original、combined 的文本内容分别是什么？为什么 concat 没有自动改写 tag？",
+    "hint": "方法返回的新内容与调用方变量保存的引用是两回事。",
+    "points": [
+      {
+        "answer": "tag 和 original 的内容都仍为“社团”。",
+        "mistake": "concat 会让 tag 与 original 都变成“社团活动”。",
+        "followUp": "tag 与 original 是否接收了 concat 的返回值？",
+        "clarify": "一次方法调用会自动将返回引用写回调用它的变量吗？"
+      },
+      {
+        "answer": "combined 的内容为“社团活动”；String 内容不可变，concat 返回拼接结果，不会修改原字符串或自动重绑定 tag。",
+        "mistake": "combined 仍为“社团”，因为不可变对象禁止生成拼接结果。",
+        "followUp": "拼接出的文本保存在哪个变量中？",
+        "clarify": "不能修改原字符串，是否等于无法返回拼接后的字符串？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "前两个是社团，combined 是社团活动。concat 给出拼接结果但不修改原有文本，也不会把返回值自动赋回 tag。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确区分返回值与原引用内容。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "tag 和 original 都是社团。它们没有接收返回值。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖原字符串内容，未说明 combined 及不可变。",
+        "next": "拼接出的文本保存在哪个变量中？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "concat 是追加操作，所以 tag、original、combined 都变成社团活动。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "把 String 当成可变缓冲区。",
+        "next": "一次方法调用会自动将返回引用写回调用它的变量吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE07",
+    "topic": "Java 基础",
+    "title": "Java 21 JLS · try-with-resources（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.3",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(下) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-03.html"
+      }
+    ],
+    "concept": "资源关闭顺序与抑制异常",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "导入课程表使用 try (Resource first = openA(); Resource second = openB())。两个资源都已成功创建且非 null，实现 AutoCloseable。try 块抛出异常 E，second.close() 又抛出异常 C，first.close() 正常完成；E 支持异常抑制。关闭顺序如何，向外传播哪个异常，另一个异常在哪里查看？",
+    "hint": "先确定资源初始化顺序，再区分主异常与关闭时的异常。",
+    "points": [
+      {
+        "answer": "资源按声明的相反顺序关闭：先 second，再 first；second 关闭失败仍会尝试关闭 first。",
+        "mistake": "资源按 first、second 的顺序关闭，second 一旦抛异常便不会再关其他资源。",
+        "followUp": "先关闭哪个资源，关闭失败后另一个资源还会处理吗？",
+        "clarify": "try-with-resources 的关闭顺序与初始化顺序相同吗？"
+      },
+      {
+        "answer": "向外传播 try 块抛出的 E，关闭产生的 C 被作为 E 的 suppressed 异常保留，可通过 E.getSuppressed() 查看。",
+        "mistake": "C 会直接覆盖 E，原来的业务异常永久丢失。",
+        "followUp": "业务异常和关闭异常同时存在时，哪个是向外传播的主异常？",
+        "clarify": "关闭时再次抛异常，try-with-resources 会把原来的异常直接丢掉吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "先关 second，再关 first；即使 second 关的时候出错也还会关 first。外面接到的主要是 E，C 挂在它的抑制异常列表里，可以调用 getSuppressed 查看。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "关闭次序、继续关闭以及异常保留关系正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "先 second 后 first，second 关闭出错也不会阻止 first 的关闭。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖资源关闭流程，未说明主异常与 suppressed。",
+        "next": "业务异常和关闭异常同时存在时，哪个是向外传播的主异常？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "先关 first 再关 second，最后的 C 把 E 覆盖掉，E 就找不到了。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关闭次序及抑制异常机制均错误。",
+        "next": "try-with-resources 的关闭顺序与初始化顺序相同吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE08",
+    "topic": "Java 基础",
+    "title": "Java 21 JLS · 多资源自动关闭（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.20.3",
+    "inspiration": [
+      {
+        "title": "Java基础常见面试题总结(下) | JavaGuide",
+        "url": "https://javaguide.cn/java/basis/java-basic-questions-03.html"
+      }
+    ],
+    "concept": "资源关闭顺序与抑制异常",
+    "difficulty": "进阶",
+    "kind": "代码阅读",
+    "prompt": "导出报名表使用 try (Resource input = openInput(); Resource output = openOutput())。两个资源均成功创建、非 null，且实现 AutoCloseable。导出逻辑抛出 E，output.close() 抛出 C，input.close() 正常；E 支持异常抑制。最终的关闭顺序和异常结构是什么？",
+    "hint": "区分初始化时与退出 try 时的顺序。",
+    "points": [
+      {
+        "answer": "退出时先关闭 output，再关闭 input；output 关闭抛异常后仍尝试关闭 input。",
+        "mistake": "输出资源关闭抛错后，输入资源不会再被关闭。",
+        "followUp": "output 关闭失败后，input 是否仍需关闭，顺序是什么？",
+        "clarify": "自动关闭是否在遇到第一个关闭异常时就完全停止？"
+      },
+      {
+        "answer": "E 是向外传播的主异常；C 作为 suppressed 异常附着在 E 上，使用 E.getSuppressed() 可查看。",
+        "mistake": "只会抛出关闭异常 C，导出失败异常 E 被替换。",
+        "followUp": "上层应该从哪个异常及其附加信息中看到两次失败？",
+        "clarify": "业务失败后又遇到关闭失败，原有业务异常会被丢弃吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "output 最后创建所以先关，之后还会关 input。外面主要捕获导出时的 E，关闭出错的 C 在 E 的 suppressed 数组里。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "资源逆序关闭及主次异常均准确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "先关闭 output，再关闭 input。output 抛错也要继续处理 input。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "只覆盖关闭顺序和继续关闭。",
+        "next": "上层应该从哪个异常及其附加信息中看到两次失败？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "先关 input 再关 output，关闭异常 C 是唯一能看到的异常，E 会被覆盖。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "关闭顺序及异常保留判断错误。",
+        "next": "业务失败后又遇到关闭失败，原有业务异常会被丢弃吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE09",
+    "topic": "JVM",
+    "title": "Java 21 JVMS §2.5–2.6 · 栈与堆（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-2.html",
+    "inspiration": [
+      {
+        "title": "Java内存区域详解（重点） | JavaGuide",
+        "url": "https://javaguide.cn/java/jvm/memory-area.html"
+      },
+      {
+        "title": "牛客公开面经 · JVM 话题参考",
+        "url": "https://www.nowcoder.com/discuss/353157875721773056"
+      }
+    ],
+    "concept": "栈中引用与堆中对象",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "从 JVM 规范的逻辑运行时模型解释，不讨论逃逸分析等优化：两个线程分别在各自方法中用局部变量 p 引用同一个课程对象。两个局部变量及被引用对象分别属于什么区域？线程各有自己的栈，能否据此断定对象不会共享？",
+    "hint": "局部变量保存的引用与它指向的对象要分别考虑。",
+    "points": [
+      {
+        "answer": "两个局部引用变量分别属于各线程当前方法的栈帧；JVM 栈按线程私有。",
+        "mistake": "局部引用变量都存放在一个由所有线程共享的方法调用栈中。",
+        "followUp": "两个线程的方法调用栈及其局部变量是各自的还是共享的？",
+        "clarify": "同名局部变量是否意味着两个线程正在使用同一个栈帧？"
+      },
+      {
+        "answer": "被引用的课程实例在规范模型中属于共享堆；不同线程的局部引用可以指向同一个对象，栈私有不等于对象线程私有。",
+        "mistake": "引用是局部变量就能保证它所指的对象不会被其他线程访问。",
+        "followUp": "各自栈中的引用能否指向同一个堆对象？",
+        "clarify": "引用变量私有能否直接推出被引用对象也只归该线程访问？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "两个 p 是各自方法栈帧里的局部引用，栈是线程自己的。但它们可以都指向堆里同一个课程实例，所以这个对象依然可能共享，不能仅靠局部引用判断线程安全。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "区分私有栈帧和共享堆实例。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "每个线程有自己的 JVM 栈，局部的 p 在各自的方法栈帧中。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明引用位置，未说明对象共享边界。",
+        "next": "各自栈中的引用能否指向同一个堆对象？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "p 是局部变量，所以课程对象也一定在当前线程的私有栈里，其他线程看不到。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "混淆引用位置和对象共享性。",
+        "next": "引用变量私有能否直接推出被引用对象也只归该线程访问？"
+      }
+    ]
+  },
+  {
+    "key": "BE10",
+    "topic": "JVM",
+    "title": "Java 21 JVMS §2.5–2.6 · 数组与栈帧（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jvms/se21/html/jvms-2.html",
+    "inspiration": [
+      {
+        "title": "Java内存区域详解（重点） | JavaGuide",
+        "url": "https://javaguide.cn/java/jvm/memory-area.html"
+      },
+      {
+        "title": "牛客公开面经 · JVM 话题参考",
+        "url": "https://www.nowcoder.com/discuss/353157875721773056"
+      }
+    ],
+    "concept": "栈中引用与堆中对象",
+    "difficulty": "基础",
+    "kind": "原理解释",
+    "prompt": "从 JVM 规范逻辑模型解释，不讨论编译优化：两个线程调用方法，各自用一个局部变量 rows 指向同一个已安全发布的报名数组。局部引用与数组对象分别在哪类运行时区域？是否可以因为 rows 是局部变量就省略对数组元素并发修改的协调？",
+    "hint": "数组对象和持有数组引用的局部变量不是同一份存储。",
+    "points": [
+      {
+        "answer": "各线程的 rows 引用保存在各自方法的局部变量表中，随线程私有的 JVM 栈帧管理。",
+        "mistake": "两个线程引用同一数组时会共享一个 JVM 方法栈帧。",
+        "followUp": "同一个数组被引用时，各线程的方法栈帧会合并吗？",
+        "clarify": "共享引用目标是否意味着局部变量表也被共享？"
+      },
+      {
+        "answer": "数组对象在规范模型中分配于共享堆，两个局部引用可以访问同一数组；局部变量身份不能消除共享元素的并发问题。",
+        "mistake": "数组由局部变量引用就自动变为每线程独立副本，可以无条件并发修改。",
+        "followUp": "两个线程通过 rows 写入时，是否可能写到同一批数组元素？",
+        "clarify": "把引用放入局部变量会自动复制整个数组吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "rows 各在自己的栈帧局部变量表里，但指向的是堆上同一个数组，没有自动复制。并发改同一元素仍然要按共享数据处理。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确区分引用与共享数组。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "局部引用 rows 属于各线程自己的栈帧，两个线程的栈不会合并。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖局部引用归属，未讨论共享数组风险。",
+        "next": "两个线程通过 rows 写入时，是否可能写到同一批数组元素？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "每个线程拿到局部 rows 时都会复制整个数组，所以可以直接改，不会影响彼此。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "虚构数组复制并忽略共享对象。",
+        "next": "把引用放入局部变量会自动复制整个数组吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE11",
+    "topic": "JVM",
+    "title": "Java 21 JLS §12.6.1 · 对象可达性（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-12.html#jls-12.6.1",
+    "inspiration": [
+      {
+        "title": "JVM垃圾回收详解（重点） | JavaGuide",
+        "url": "https://javaguide.cn/java/jvm/jvm-garbage-collection.html"
+      },
+      {
+        "title": "System (Java SE 21 & JDK 21)",
+        "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/System.html#gc()"
+      },
+      {
+        "title": "牛客公开面经 · JVM 话题参考",
+        "url": "https://www.nowcoder.com/discuss/353157875721773056"
+      }
+    ],
+    "concept": "对象可达性与回收时机",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "两个临时课程节点只互相引用，创建方法已经返回，且确认没有任何活动线程可继续访问的引用链通向它们，也不存在终结器复活等情况。它们会因为彼此引用而必然存活吗？调用 System.gc() 后能否保证这两个对象立即被回收？",
+    "hint": "可回收资格与一次显式 GC 请求的完成保证要分开。",
+    "points": [
+      {
+        "answer": "仅仅循环引用不会使对象必然存活；在题设没有外部可达路径时，这组对象可成为垃圾回收候选。",
+        "mistake": "只要两个对象互相引用，Java 垃圾回收器就永远不能回收它们。",
+        "followUp": "互相引用的对象若没有外部可达路径，还必须一直保留吗？",
+        "clarify": "判断存活只需数引用个数，还是需要考虑从活动执行中是否可达？"
+      },
+      {
+        "answer": "System.gc() 只是提出回收建议，不保证这两个对象立即回收，也不承诺特定回收完成时间。",
+        "mistake": "System.gc() 返回就证明这两个对象已经被立即回收。",
+        "followUp": "调用 System.gc() 是否承诺特定对象已经完成回收？",
+        "clarify": "显式请求 GC 与得到确定的回收完成通知是同一件事吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "不会因为互相指着就必须留着，外面已经没有可达路径，它们可以被回收。但 gc 只是建议，不能断言调用一返回这两个节点就肯定已经收走。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "可达性和不确定回收时机均正确；System.gc 另经 Java 21 System API 核对。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "这两个节点没有外部可达路径，循环引用本身不妨碍它们成为回收对象。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明循环不可达可回收，未回答 System.gc 保证。",
+        "next": "调用 System.gc() 是否承诺特定对象已经完成回收？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "互相引用就永远不能回收，而调用 gc 能强制把它们立刻清理掉。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "循环引用判断和 GC 时机保证均错误。",
+        "next": "判断存活只需数引用个数，还是需要考虑从活动执行中是否可达？"
+      }
+    ]
+  },
+  {
+    "key": "BE12",
+    "topic": "JVM",
+    "title": "Java 21 JLS §12.6.1 · 不可达对象组（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-12.html#jls-12.6.1",
+    "inspiration": [
+      {
+        "title": "JVM垃圾回收详解（重点） | JavaGuide",
+        "url": "https://javaguide.cn/java/jvm/jvm-garbage-collection.html"
+      },
+      {
+        "title": "System (Java SE 21 & JDK 21)",
+        "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/System.html#gc()"
+      },
+      {
+        "title": "牛客公开面经 · JVM 话题参考",
+        "url": "https://www.nowcoder.com/discuss/353157875721773056"
+      }
+    ],
+    "concept": "对象可达性与回收时机",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "一次活动页面构建了三个普通节点，节点首尾相连形成环。页面关闭后，确认从活动线程可继续访问的引用链都到不了这个环，且没有终结器复活等情况。能否仅凭环内引用认定是内存泄漏？紧接着调用 System.gc()，能否保证此环马上释放？",
+    "hint": "先看是否仍然可达，再看回收请求是否提供时间保证。",
+    "points": [
+      {
+        "answer": "不能仅凭环内引用认定泄漏；在题设没有外部可达路径时，该环可成为垃圾回收候选。",
+        "mistake": "只要形成引用环，这三个节点就一定永久泄漏。",
+        "followUp": "从外部不可达的引用环是否仍必然永久存活？",
+        "clarify": "垃圾回收对对象组的判断只看环内是否互相引用吗？"
+      },
+      {
+        "answer": "System.gc() 不承诺马上释放这个环，显式回收建议不能提供特定对象的回收时刻保证。",
+        "mistake": "调用 System.gc() 就保证在返回前释放整个节点环。",
+        "followUp": "System.gc() 返回能证明这组节点已经清理完成吗？",
+        "clarify": "提出回收建议是否等于同步等待指定对象被释放？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "这种环外面已经到不了，互相引用不等于泄漏，垃圾回收可以处理它。但显式 gc 也没有承诺马上收掉这个环，不能把它作为释放完成的标志。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "循环可达性与显式 GC 局限均清楚；System.gc 另经 Java 21 System API 核对。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "外面到不了这些节点，光有引用环不能认定泄漏，它们可以成为回收候选。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖可达性，缺少回收时机说明。",
+        "next": "System.gc() 返回能证明这组节点已经清理完成吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "引用环天然属于永久泄漏，只有 System.gc() 才能保证在调用返回前全部释放。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "把循环误判为永久泄漏并虚构回收保证。",
+        "next": "垃圾回收对对象组的判断只看环内是否互相引用吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE13",
+    "topic": "Java 并发",
+    "title": "Java 21 JLS §17.4.5 · 监视器与 happens-before（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4.5",
+    "inspiration": [
+      {
+        "title": "Java并发常见面试题总结（中） | JavaGuide",
+        "url": "https://javaguide.cn/java/concurrent/java-concurrent-questions-02.html"
+      }
+    ],
+    "concept": "同一监视器的可见性",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "共享对象已安全发布，普通字段 status 初始为 0。线程 A 在 synchronized(lock) 中写 status = 1 并释放 lock；已知线程 B 随后才获得同一个 lock 并读取 status，此后没有其他写入。B 应读到什么？若 B 改锁另一个对象且没有其他同步关系，能否作同样保证？",
+    "hint": "锁带来的先行发生关系要求对应同一个监视器。",
+    "points": [
+      {
+        "answer": "B 随后获得同一个 lock 时能看到 status 为 1；A 对该监视器的释放 happens-before B 随后的加锁，使之前写入可见。",
+        "mistake": "字段不是 volatile，所以即便两边锁同一个对象也无法保证可见。",
+        "followUp": "同一把锁的释放与后续获取，对锁内写入有什么保证？",
+        "clarify": "使用 synchronized 的可见性是否仍必须额外依赖 volatile？"
+      },
+      {
+        "answer": "若 B 改用不同锁且没有其他同步关系，就不能由这两次加锁推出 status 为 1 的可见性保证。",
+        "mistake": "只要两段代码都写了 synchronized，不管锁对象是否相同都一定可见。",
+        "followUp": "如果两个 synchronized 锁的不是同一个对象，原有保证还成立吗？",
+        "clarify": "不同监视器的操作会自动建立同一监视器上的先行发生关系吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "第一种读到一。同一监视器先解锁再被 B 加锁，A 之前的写入对 B 可见。改成另一把锁后，这个关系就不成立，不能仅凭都写了 synchronized 保证读到一。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确限定同一监视器及不同锁的边界。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "B 读到一，因为 A 释放同一个监视器后，B 后续获取它能看到先前写入。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖同锁可见性，未回答不同锁情况。",
+        "next": "如果两个 synchronized 锁的不是同一个对象，原有保证还成立吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "不是 volatile 的字段总是看不到新值；随便换一把锁也完全一样。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "忽略同监视器的可见性保证且错误概括不同锁。",
+        "next": "同一把锁的释放与后续获取，对锁内写入有什么保证？"
+      }
+    ]
+  },
+  {
+    "key": "BE14",
+    "topic": "Java 并发",
+    "title": "Java 21 JLS §17.4.5 · 共享配置发布（自编摘要）",
+    "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4.5",
+    "inspiration": [
+      {
+        "title": "Java并发常见面试题总结（中） | JavaGuide",
+        "url": "https://javaguide.cn/java/concurrent/java-concurrent-questions-02.html"
+      }
+    ],
+    "concept": "同一监视器的可见性",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "共享配置对象已安全发布，普通字段 maxSeats 初始为 10。更新线程在 synchronized(configLock) 中改为 30 并退出；查询线程之后才获得同一个 configLock 读取，且没有其他写入。它能否保证读到 30？若查询线程只锁 this，且 this 与 configLock 不同、也无其他同步关系，又如何判断？",
+    "hint": "观察写入方释放的锁是否正是读取方获取的锁。",
+    "points": [
+      {
+        "answer": "使用同一个 configLock 的后续读取能看到 30，因为先前释放监视器与随后获取建立 happens-before 关系。",
+        "mistake": "只有把 maxSeats 改成 volatile 才能保证同锁读取看到 30。",
+        "followUp": "更新方释放 configLock 后，后续获得它的查询方能看到什么？",
+        "clarify": "同一个监视器能否传递其保护范围内先前写入的可见性？"
+      },
+      {
+        "answer": "查询方改锁不同的 this 且无其他同步关系时，不能由这些操作保证读到 30。",
+        "mistake": "给查询方法随便加一把不同的锁也能保证和写入方同步。",
+        "followUp": "查询锁是不同的 this 时，是否仍能利用 configLock 的释放获取关系？",
+        "clarify": "两个不同锁会自动替彼此建立同步关系吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "都用 configLock 时能保证看到三十，释放和后续获取同一监视器之间有先行发生关系。只锁另一个 this 就不能靠这两把不同锁作这个保证。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "说明可见性及锁身份要求。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "查询随后拿到同一个 configLock，会看到先前写入的三十。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖同锁结果，缺少不同锁边界。",
+        "next": "查询锁是不同的 this 时，是否仍能利用 configLock 的释放获取关系？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "查询只锁不同的 this 也一定能看到三十，两个 synchronized 会自动互相同步。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "把不同监视器错误等同于同锁同步，并未解释题设同一监视器的 happens-before 机制。",
+        "next": "两个不同锁会自动替彼此建立同步关系吗？"
+      }
+    ]
+  },
+  {
+    "key": "BE15",
+    "topic": "Java 并发",
+    "title": "Java 21 ExecutorService · 关闭语义（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ExecutorService.html",
+    "inspiration": [
+      {
+        "title": "Java并发常见面试题总结（下） | JavaGuide",
+        "url": "https://javaguide.cn/java/concurrent/java-concurrent-questions-03.html"
+      }
+    ],
+    "concept": "线程池关闭与任务协作",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "校园导出服务的 ExecutorService 已有一个运行任务和两个排队任务。先调用 shutdown()，它是否等同于立即停止并等待所有任务结束？若等待超时后再调用 shutdownNow()，运行任务能否保证立刻结束？",
+    "hint": "区分停止接收、执行已提交任务、等待终止和中断协作。",
+    "points": [
+      {
+        "answer": "shutdown() 拒绝新任务，但会允许已提交的运行及排队任务继续执行；该调用本身不等待所有任务结束。",
+        "mistake": "shutdown() 会立即丢弃排队任务并强制结束运行任务，返回时全部工作必然结束。",
+        "followUp": "shutdown() 对已提交任务与新任务分别如何处理？",
+        "clarify": "关闭接收新任务是否等于立即终止所有已提交任务？"
+      },
+      {
+        "answer": "需要等待终止可调用 awaitTermination；shutdownNow() 只尽力停止运行任务并阻止排队任务开始，通常靠中断，任务不响应中断就不保证结束。",
+        "mistake": "shutdownNow() 能无条件强制杀死任何任务，所以不需要任务配合。",
+        "followUp": "shutdownNow() 发出停止请求后，任务若不响应中断会怎样？",
+        "clarify": "中断请求能否无条件强制终止一个不配合的 Java 任务？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "shutdown 是拒绝后续提交，已经提交的包括队列里的仍会做，它自己不会等完。可以用 awaitTermination 限时等；等不及再 shutdownNow 也只是尝试中断，运行任务不配合就未必退出。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "区分有序关闭、等待和尽力中断。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "shutdown 不再收新任务，已经运行和排队的任务还可以执行，调用本身不等它们全部做完。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖有序关闭，未解释等待方式和强停局限。",
+        "next": "shutdownNow() 发出停止请求后，任务若不响应中断会怎样？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "shutdown 返回时所有任务已经停止；shutdownNow 更是能立即杀掉任何死循环。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "虚构关闭阻塞等待和无条件强制终止能力。",
+        "next": "关闭接收新任务是否等于立即终止所有已提交任务？"
+      }
+    ]
+  },
+  {
+    "key": "BE16",
+    "topic": "Java 并发",
+    "title": "Java 21 ExecutorService · 有序停机（自编摘要）",
+    "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ExecutorService.html",
+    "inspiration": [
+      {
+        "title": "Java并发常见面试题总结（下） | JavaGuide",
+        "url": "https://javaguide.cn/java/concurrent/java-concurrent-questions-03.html"
+      }
+    ],
+    "concept": "线程池关闭与任务协作",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "社团通知线程池中有正在发送的任务和待发送任务。部署前希望先拒绝新任务，让旧任务完成；等待 5 秒仍未结束时再尝试中断。仅调用 shutdown() 能否完成等待？shutdownNow() 后能否宣称所有发送任务已经结束？",
+    "hint": "关闭入口、限时等待和强制取消请求并不是同一个动作。",
+    "points": [
+      {
+        "answer": "shutdown() 会停止接收新任务并允许已提交的任务继续执行，但它本身不负责等待 5 秒或等待全部结束。",
+        "mistake": "shutdown() 会自动阻塞 5 秒并取消所有未发送任务。",
+        "followUp": "shutdown() 本身是否会等待指定时长并处理等待结果？",
+        "clarify": "停止接收任务的方法是否同时承担限时等待职责？"
+      },
+      {
+        "answer": "可用 awaitTermination(5, SECONDS) 等待；超时后 shutdownNow() 仅尽力中断运行任务并阻止排队任务启动，不能保证不响应中断的任务已经结束。",
+        "mistake": "shutdownNow() 返回就保证所有正在发送的任务无条件立即退出。",
+        "followUp": "该用什么方法等待，超时后的中断请求能保证所有任务结束吗？",
+        "clarify": "如果某个发送任务忽略中断，shutdownNow() 是否仍能强制它立刻退出？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "先 shutdown 关闭接收入口，但旧任务还能继续，它不会替我等五秒。我会用 awaitTermination 限时等待。超时后的 shutdownNow 也只是尽力中断，不能因此宣布不响应中断的发送任务已经停了。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "正确说明有序关闭和等待终止边界。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "shutdown 只关掉新任务入口，旧任务继续执行，调用本身不会等待五秒。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖 shutdown 行为，未说明等待和中断限制。",
+        "next": "该用什么方法等待，超时后的中断请求能保证所有任务结束吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "shutdown 默认等五秒，之后 shutdownNow 一定能把任何发送任务强制停掉。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误赋予关闭方法时限和强制终止保证。",
+        "next": "如果某个发送任务忽略中断，shutdownNow() 是否仍能强制它立刻退出？"
+      }
+    ]
+  },
+  {
+    "key": "BE17",
+    "topic": "Spring",
+    "title": "Spring Framework · REQUIRED 与 REQUIRES_NEW（自编摘要）",
+    "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html",
+    "inspiration": [
+      {
+        "title": "Spring 事务详解 | JavaGuide",
+        "url": "https://javaguide.cn/system-design/framework/spring/spring-transaction.html"
+      }
+    ],
+    "concept": "事务传播的独立提交",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "Spring 事务代理已生效。外层借书方法开启事务，经另一个 Bean 的代理调用写审计方法；审计正常返回后，外层发生异常并确定回滚。假设连接充足，审计写入独立表，不依赖外层未提交数据。审计分别使用 REQUIRED 和 REQUIRES_NEW 时，能否随外层失败一起回滚？为什么？",
+    "hint": "判断逻辑调用范围是否共用同一个物理事务。",
+    "points": [
+      {
+        "answer": "审计使用 REQUIRED 时加入已有外层物理事务，外层回滚会一起回滚这次审计写入。",
+        "mistake": "REQUIRED 内层正常返回就已经独立提交，外层回滚不影响审计。",
+        "followUp": "REQUIRED 加入已有事务后，审计与借书修改属于几份物理事务？",
+        "clarify": "内层方法正常返回是否一定代表数据库已独立提交？"
+      },
+      {
+        "answer": "审计使用 REQUIRES_NEW 时暂停外层、开启独立物理事务；题设内层已正常提交，其审计记录不会因为外层后来回滚而自动回滚。",
+        "mistake": "REQUIRES_NEW 只是给同一事务换个名字，外层回滚时审计必然一起撤销。",
+        "followUp": "独立新事务已经提交后，外层回滚会自动撤销它吗？",
+        "clarify": "REQUIRES_NEW 与 REQUIRED 是否使用同一个物理事务？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "REQUIRED 会加入借书的外层事务，所以审计也一起撤销。REQUIRES_NEW 则是暂停外层另开事务，按题设审计已经独立提交，后来外层失败不会自动把它回滚。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "两种传播的物理事务边界和结果均正确。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "如果是 REQUIRED，审计加入外层事务，借书回滚时这条审计也会撤销。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "只解释 REQUIRED，未说明独立事务。",
+        "next": "独立新事务已经提交后，外层回滚会自动撤销它吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "REQUIRED 方法返回就独立提交，REQUIRES_NEW 仍与外层共用事务，因此只有后者的审计会回滚。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误认为 REQUIRED 独立提交，并错误认为 REQUIRES_NEW 与外层共用物理事务。",
+        "next": "内层方法正常返回是否一定代表数据库已独立提交？"
+      }
+    ]
+  },
+  {
+    "key": "BE18",
+    "topic": "Spring",
+    "title": "Spring Framework · 物理事务与传播（自编摘要）",
+    "url": "https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/tx-propagation.html",
+    "inspiration": [
+      {
+        "title": "Spring 事务详解 | JavaGuide",
+        "url": "https://javaguide.cn/system-design/framework/spring/spring-transaction.html"
+      }
+    ],
+    "concept": "事务传播的独立提交",
+    "difficulty": "进阶",
+    "kind": "场景分析",
+    "prompt": "Spring 事务代理正常工作。外层报名事务通过另一个 Bean 代理调用保存操作日志，日志正常返回后外层确定回滚。假设连接充足，日志不读取外层未提交内容，也没有外键依赖。若日志传播为 REQUIRED 或 REQUIRES_NEW，日志最终是否保留？请分别解释。",
+    "hint": "区分方法执行结束与它所属的物理事务结束。",
+    "points": [
+      {
+        "answer": "REQUIRED 日志参与已有外层物理事务，外层回滚时该日志也不保留。",
+        "mistake": "REQUIRED 内层方法返回就自动完成独立提交并永久保留日志。",
+        "followUp": "加入外层事务的日志写入能否在外层回滚时单独保留？",
+        "clarify": "加入同一物理事务的内层调用能独立提前提交吗？"
+      },
+      {
+        "answer": "REQUIRES_NEW 日志使用独立物理事务并在题设正常提交，外层随后回滚不会自动撤销日志；调用期间外层事务被暂停。",
+        "mistake": "REQUIRES_NEW 的日志与外层仍是同一物理事务，因此必须同时回滚。",
+        "followUp": "REQUIRES_NEW 的日志已提交后，外层的回滚作用于哪份事务？",
+        "clarify": "两个独立物理事务是否天然具有一起提交、一起回滚的保证？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "REQUIRED 的日志和报名在一份事务里，最终一起回滚，所以不会留下。REQUIRES_NEW 会挂起外层并独立提交日志，既然题目说已经正常返回，外层后来的回滚不会自动删掉那份日志。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "正确比较参与已有事务和独立新事务。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "REQUIRED 跟外层共用事务，报名撤销时日志也会被撤销。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明 REQUIRED 但缺少新事务结论。",
+        "next": "REQUIRES_NEW 的日志已提交后，外层的回滚作用于哪份事务？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "REQUIRED 会保留日志，因为内部调用会自动提前提交；REQUIRES_NEW 只是换了事务名称，外层回滚日志也会撤销。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "两种传播的提交和回滚结果均判断错误，混淆方法返回与物理事务提交。",
+        "next": "两个独立物理事务是否天然具有一起提交、一起回滚的保证？"
+      }
+    ]
+  },
+  {
+    "key": "BE19",
+    "topic": "Spring",
+    "title": "Spring MVC · RequestBody 与 Bean Validation（自编摘要）",
+    "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/requestbody.html",
+    "inspiration": [
+      {
+        "title": "Spring&SpringMVC&SpringBoot常用注解总结 | JavaGuide",
+        "url": "https://javaguide.cn/system-design/framework/spring/spring-common-annotations.html"
+      }
+    ],
+    "concept": "请求体的声明式校验",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Spring MVC 已配置 Bean Validation。创建社团接口参数为 @Valid @RequestBody CreateClub body，DTO 的 name 字段标注 @NotBlank。没有紧随其后的 Errors/BindingResult、其他方法级约束或自定义异常处理。若 JSON 可解析但 name 为空白，默认会进入控制器业务方法吗？默认返回什么 HTTP 状态？",
+    "hint": "分开看反序列化成功、校验通过和业务方法真正执行。",
+    "points": [
+      {
+        "answer": "空白 name 不满足 DTO 的 @NotBlank，@Valid 触发请求体对象校验；参数校验失败后不会进入控制器业务方法。",
+        "mistake": "JSON 能成功解析就一定调用业务方法，@Valid 只是注释。",
+        "followUp": "JSON 已解析成功是否就表示字段约束通过、可以执行业务方法？",
+        "clarify": "@Valid 与 DTO 字段上的约束是否会参与调用前的参数处理？"
+      },
+      {
+        "answer": "默认会抛出 MethodArgumentNotValidException，并由 Spring MVC 转为 HTTP 400 Bad Request。",
+        "mistake": "这是服务器崩溃，默认必然返回 HTTP 500。",
+        "followUp": "这种请求参数校验异常默认对应哪个 HTTP 状态？",
+        "clarify": "参数不合法默认应归类为客户端请求问题还是未处理的服务端崩溃？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "空白名字违反 NotBlank，Valid 会触发校验，所以业务方法不会被调用。按题目的默认处理，会抛 MethodArgumentNotValidException 并返回四百。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "说明调用前校验以及默认异常/状态映射。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "名字是空白，NotBlank 不通过，Valid 会让参数校验失败，业务方法不会进入。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "解释校验流程，未给出默认异常与状态。",
+        "next": "这种请求参数校验异常默认对应哪个 HTTP 状态？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "JSON 格式正确就会执行业务方法，随后默认报五百；字段注解只给人看。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "忽略 Bean Validation 并错误判断默认响应。",
+        "next": "@Valid 与 DTO 字段上的约束是否会参与调用前的参数处理？"
+      }
+    ]
+  },
+  {
+    "key": "BE20",
+    "topic": "Spring",
+    "title": "Spring MVC · 对象参数校验失败处理（自编摘要）",
+    "url": "https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/requestbody.html",
+    "inspiration": [
+      {
+        "title": "Spring&SpringMVC&SpringBoot常用注解总结 | JavaGuide",
+        "url": "https://javaguide.cn/system-design/framework/spring/spring-common-annotations.html"
+      }
+    ],
+    "concept": "请求体的声明式校验",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Spring MVC 的 Bean Validation 已启用。发布活动接口使用 @Valid @RequestBody PublishEvent body，DTO 的 title 字段有 @NotBlank。没有 Errors/BindingResult 参数、其他方法级约束或自定义异常处理。客户端发送可解析 JSON，但 title 只有空格。业务方法是否执行，默认得到什么 HTTP 状态？",
+    "hint": "请求体绑定并不等于声明的字段约束已经满足。",
+    "points": [
+      {
+        "answer": "title 只有空格不满足 @NotBlank，@Valid 会触发对象参数校验，校验失败使业务方法不被调用。",
+        "mistake": "只要请求体成功绑定到 DTO，业务方法就总会先执行。",
+        "followUp": "绑定成功之后，字段约束还会影响业务方法是否执行吗？",
+        "clarify": "反序列化成功与 @NotBlank 验证通过是否是一回事？"
+      },
+      {
+        "answer": "默认抛出 MethodArgumentNotValidException，由 Spring MVC 处理为 HTTP 400 Bad Request。",
+        "mistake": "字段验证失败默认返回 HTTP 200，只在日志里记录警告。",
+        "followUp": "默认参数校验失败时，客户端收到哪个 HTTP 状态？",
+        "clarify": "默认框架是否把不合法的请求体当成业务成功返回？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "反序列化成功不代表合法，空格标题过不了 NotBlank，业务代码不会进入。默认产生 MethodArgumentNotValidException，响应是四百。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "准确描述校验与默认响应。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "空格标题不符合 NotBlank，Valid 会在参数处理时挡住它，所以业务方法不执行。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明校验位置，未说明默认异常/状态。",
+        "next": "默认参数校验失败时，客户端收到哪个 HTTP 状态？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "能变成 DTO 就先执行发布，校验只是记录日志，仍然返回二百。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误理解校验执行与默认响应。",
+        "next": "反序列化成功与 @NotBlank 验证通过是否是一回事？"
+      }
+    ]
+  },
+  {
+    "key": "BE21",
+    "topic": "操作系统",
+    "title": "Linux pthreads(7) · 进程内线程资源（自编摘要）",
+    "url": "https://man7.org/linux/man-pages/man7/pthreads.7.html",
+    "inspiration": [
+      {
+        "title": "5.1 进程、线程基础知识 | 小林coding",
+        "url": "https://xiaolincoding.com/os/4_process/process_base.html"
+      },
+      {
+        "title": "fork(2) - Linux manual page",
+        "url": "https://man7.org/linux/man-pages/man2/fork.2.html"
+      }
+    ],
+    "concept": "进程隔离与线程共享",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Linux 上同一校园服务进程内有两个 POSIX 线程。它们各自函数有自动局部变量，同时访问进程的一个全局缓存数组。哪些内存是各自的，哪些可以共享？如果改成两个未建立共享内存映射的独立进程，普通全局数组会自动共享吗？",
+    "hint": "同一进程内的线程与独立进程的地址空间不是同一种关系。",
+    "points": [
+      {
+        "answer": "同进程线程共享全局数据区和堆中的缓存，但每个线程有自己的栈，自动局部变量随各自栈管理。",
+        "mistake": "同进程的所有线程既共享全局数据又共用同一份函数栈与自动局部变量。",
+        "followUp": "同进程线程的全局数据和函数调用栈是否都以相同方式共享？",
+        "clarify": "共享进程资源是否意味着线程没有各自的栈？"
+      },
+      {
+        "answer": "两个没有显式共享内存的独立进程拥有各自的虚拟地址空间，普通全局数组不会自动成为同一份共享内存。",
+        "mistake": "两个进程运行同一程序就自动共享所有普通全局变量。",
+        "followUp": "独立进程仅运行相同程序，普通全局变量就会自动共享吗？",
+        "clarify": "相同的变量名或虚拟地址是否足以让不同进程操作同一份内存？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "在一个进程里，全局数组和堆可以被两个线程共同访问，但调用栈各有一份，自动局部变量也在各自栈上。换成两个独立进程就有各自地址空间，没有显式共享映射时全局数组不会自动共用。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "线程资源与进程隔离均准确；独立进程另经 fork(2) 核对。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "同一个进程的线程共享全局数据和堆，但每个线程都有自己的栈与自动局部变量。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "说明线程共享范围，未回答独立进程。",
+        "next": "独立进程仅运行相同程序，普通全局变量就会自动共享吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "同进程线程共用一份栈；两个进程只要程序相同，全局数组也一定自动共享。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "混淆线程栈和进程地址空间。",
+        "next": "共享进程资源是否意味着线程没有各自的栈？"
+      }
+    ]
+  },
+  {
+    "key": "BE22",
+    "topic": "操作系统",
+    "title": "Linux pthreads(7) · 线程栈与地址空间（自编摘要）",
+    "url": "https://man7.org/linux/man-pages/man7/pthreads.7.html",
+    "inspiration": [
+      {
+        "title": "5.1 进程、线程基础知识 | 小林coding",
+        "url": "https://xiaolincoding.com/os/4_process/process_base.html"
+      },
+      {
+        "title": "fork(2) - Linux manual page",
+        "url": "https://man7.org/linux/man-pages/man2/fork.2.html"
+      }
+    ],
+    "concept": "进程隔离与线程共享",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "Linux 图片处理程序在同一个进程内创建两个 POSIX 工作线程：每个线程有函数内的自动局部变量 counter，两个线程都能取得堆上同一个任务队列的指针。counter 和任务队列的共享情况有何不同？若把工作者改为两个无共享内存映射的独立进程，同名普通全局任务队列还会自动共用吗？",
+    "hint": "局部变量的所属栈、指针所指对象和进程地址空间分别判断。",
+    "points": [
+      {
+        "answer": "两个线程的 counter 分属各自栈；同进程中的堆任务队列可由两线程共享，不能因各有局部变量就认定队列也各一份。",
+        "mistake": "两个线程有各自局部变量，因此堆中的同一个任务队列会自动复制成两份。",
+        "followUp": "各自拥有局部 counter 是否会自动复制指针指向的任务队列？",
+        "clarify": "每线程独立的栈是否意味着进程内所有堆对象也线程私有？"
+      },
+      {
+        "answer": "两个独立进程默认有各自地址空间；未建立共享内存时，同名普通全局队列不会自动共用。",
+        "mistake": "进程中队列名字相同就会由操作系统自动连接成同一个内存队列。",
+        "followUp": "仅让两个进程中的全局变量同名，能直接共享队列吗？",
+        "clarify": "变量命名相同是否等同于创建了进程间共享内存？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "counter 在各自线程的栈里，堆上那个队列仍是两线程共同指向的对象。若拆成两个独立进程，默认地址空间不同，变量同名不会自动实现共享队列。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "正确区分线程局部栈、共享堆和进程隔离。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "counter 每个线程各有一份栈里的变量，但堆上任务队列依然能由两个线程共享。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "覆盖线程内存区别，未说明进程拆分后的行为。",
+        "next": "仅让两个进程中的全局变量同名，能直接共享队列吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "线程各有 counter，所以堆队列也自动各一份；拆进程后反而会按名字共享队列。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "两种共享关系均判断错误。",
+        "next": "每线程独立的栈是否意味着进程内所有堆对象也线程私有？"
+      }
+    ]
+  },
+  {
+    "key": "BE23",
+    "topic": "操作系统",
+    "title": "小林 coding · 死锁与有序加锁（自编摘要）",
+    "url": "https://xiaolincoding.com/os/4_process/deadlock.html",
+    "inspiration": [
+      {
+        "title": "Oracle Java 教程 · Deadlock",
+        "url": "https://docs.oracle.com/javase/tutorial/essential/concurrency/deadlock.html"
+      }
+    ],
+    "concept": "锁顺序与循环等待",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "校园转账程序用互斥锁 A、B 保护两个账户。线程 T1 持有 A 等 B，T2 持有 B 等 A；两者等待期间都不释放已持有的锁，且没有超时或外部解除。现在是什么问题？如果所有需要这两把锁的路径统一先 A 后 B，会破坏哪项必要条件？",
+    "hint": "画出谁等谁，再看统一的获取次序能否形成环。",
+    "points": [
+      {
+        "answer": "T1 和 T2 形成彼此等待的环，按题设没有一方能继续释放锁，属于死锁。",
+        "mistake": "这只是正常排队，不需要任何改变就一定会有一个线程自行完成。",
+        "followUp": "两方都持有对方需要的锁且不释放，谁还能继续执行？",
+        "clarify": "等待期间都不释放已有锁时，普通调度是否会自动解除这条等待环？"
+      },
+      {
+        "answer": "全部相关路径统一按 A 再 B 获取锁，会破坏此处的循环等待条件，从而避免由这两把锁的反向顺序造成的死锁。",
+        "mistake": "统一加锁顺序只是提高速度，不能破坏死锁的任何必要条件。",
+        "followUp": "所有路径都先取 A 后取 B 时，还能构造相反的等待环吗？",
+        "clarify": "若没有任何路径先持有 B 再申请 A，这个两锁环还能形成吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "这是死锁，两个线程都等着对方放锁，没有一方能推进。全部路径都固定 A 再 B，就不能再出现一个拿 A 等 B、另一个拿 B 等 A 的环，破坏了循环等待。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "正确识别死锁及统一顺序的作用范围。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "已经死锁了：两方各占一把锁，互相等对方，又都不肯释放，所以无法继续。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "识别了等待环，未解释统一顺序。",
+        "next": "所有路径都先取 A 后取 B 时，还能构造相反的等待环吗？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "这是操作系统会自动消除的普通等待，改成统一顺序也不影响死锁条件。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "误判当前状态并否认有序分配作用。",
+        "next": "等待期间都不释放已有锁时，普通调度是否会自动解除这条等待环？"
+      }
+    ]
+  },
+  {
+    "key": "BE24",
+    "topic": "操作系统",
+    "title": "小林 coding · 资源有序分配（自编摘要）",
+    "url": "https://xiaolincoding.com/os/4_process/deadlock.html",
+    "inspiration": [
+      {
+        "title": "Oracle Java 教程 · Deadlock",
+        "url": "https://docs.oracle.com/javase/tutorial/essential/concurrency/deadlock.html"
+      }
+    ],
+    "concept": "锁顺序与循环等待",
+    "difficulty": "基础",
+    "kind": "场景分析",
+    "prompt": "文件搬移服务需要目录锁 X、Y。任务甲先拿 X 再申请 Y，任务乙先拿 Y 再申请 X。当前甲已持有 X、乙已持有 Y，两者都阻塞等待另一把锁且不释放已有锁，也无超时。如何判断这一状态？若全系统相关路径固定先 X 后 Y，解决的是哪项死锁条件？",
+    "hint": "当前持有关系和统一顺序后的持有关系分别分析。",
+    "points": [
+      {
+        "answer": "当前甲乙形成循环等待，在题设条件下无法互相推进，是死锁而非保证会自行完成的短暂等待。",
+        "mistake": "只要让两个任务轮流获得 CPU，死锁就必然自动消失。",
+        "followUp": "两边都等对方持有的锁时，单纯轮流调度能让谁释放锁？",
+        "clarify": "被阻塞的线程即使切换到 CPU，是否就能凭空获得对方持有的锁？"
+      },
+      {
+        "answer": "所有相关路径都先 X 后 Y 能破坏循环等待条件，避免由 X、Y 相反获取次序造成的死锁，但不等于保证系统所有其他资源都无死锁。",
+        "mistake": "固定 X 再 Y 破坏的是互斥条件，使两线程能同时持有同一把互斥锁。",
+        "followUp": "统一顺序后，改变的是互斥语义还是等待能否成环？",
+        "clarify": "改变取锁顺序会让互斥锁突然允许两个线程同时持有吗？"
+      }
+    ],
+    "trials": [
+      {
+        "type": "完整",
+        "answer": "现在是死锁，轮流给 CPU 也没用，因为都在等对方的锁。统一 X 再 Y 是破坏循环等待，不是让互斥锁失效；它解决这组反向取锁的问题，不代表别的资源永远不会死锁。",
+        "scores": [
+          1,
+          1
+        ],
+        "reason": "识别死锁，说明统一顺序及作用边界。",
+        "next": "转题"
+      },
+      {
+        "type": "部分正确",
+        "answer": "当前是死锁。两个任务都已经持有对方需要的锁，阻塞着又不释放，谁也继续不了。",
+        "scores": [
+          1,
+          0
+        ],
+        "reason": "识别状态，未解释被破坏的必要条件。",
+        "next": "统一顺序后，改变的是互斥语义还是等待能否成环？"
+      },
+      {
+        "type": "典型错误",
+        "answer": "轮流调度就会自动解除；固定 X 再 Y 是让两线程能同时占有互斥锁。",
+        "scores": [
+          0,
+          0
+        ],
+        "reason": "错误理解调度和互斥语义。",
+        "next": "改变取锁顺序会让互斥锁突然允许两个线程同时持有吗？"
+      }
+    ]
+  }
+]
