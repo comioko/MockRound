@@ -27,12 +27,29 @@ public final class Interview {
     public record Answer(String roundId, String question, String text, String inputMode,
                          Integer target, String trigger, boolean skipped) {}
     public record Background(String project, Answer intro, String projectPrompt, Answer projectAnswer,
-                             Coaching.State coaching) {
+                             Coaching.State coaching, ProjectDialogue.State projectDialogue) {
         public Background(String project, Answer intro, String projectPrompt, Answer projectAnswer) {
-            this(project, intro, projectPrompt, projectAnswer, null);
+            this(project, intro, projectPrompt, projectAnswer, null, null);
+        }
+        public Background(String project, Answer intro, String projectPrompt, Answer projectAnswer,
+                          Coaching.State coaching) {
+            this(project, intro, projectPrompt, projectAnswer, coaching, null);
         }
         public Background withCoaching(Coaching.State state) {
-            return new Background(project, intro, projectPrompt, projectAnswer, state);
+            return new Background(project, intro, projectPrompt, projectAnswer, state, projectDialogue);
+        }
+        public Background withIntro(Answer answer) {
+            return new Background(project, answer, projectPrompt, projectAnswer, coaching, projectDialogue);
+        }
+        /** Legacy sessions kept only the first project answer. Preserve it when resuming or reviewing. */
+        public ProjectDialogue.State projectState() {
+            if (projectDialogue != null) return projectDialogue;
+            return projectAnswer == null ? new ProjectDialogue.State(List.of(), projectPrompt, "", "") :
+                    new ProjectDialogue.State(List.of(projectAnswer), "", "", "COMPLETE");
+        }
+        public Background withProjectDialogue(ProjectDialogue.State state) {
+            return new Background(project, intro, projectPrompt,
+                    state.answers().isEmpty() ? null : state.answers().getFirst(), coaching, state);
         }
     }
     public record Rehearsal(List<Answer> answers, Grade grade, boolean usedHint, Grade firstGrade) {}
@@ -87,7 +104,8 @@ public final class Interview {
                           boolean guided, String kind) {
         public boolean isCoaching() { return !"TECH".equals(kind); }
         public boolean finished() { return "FINISHED".equals(stage); }
-        public boolean processing() { return "GRADING".equals(stage) || "COMMENTING".equals(stage); }
+        public boolean projectThinking() { return "PROJECT_THINKING".equals(stage); }
+        public boolean processing() { return "GRADING".equals(stage) || "COMMENTING".equals(stage) || projectThinking(); }
         public Slot current() { return plan.get(positionNo); }
     }
 

@@ -64,6 +64,12 @@ export type Background = {
   intro: Answer | null
   projectPrompt: string
   projectAnswer: Answer | null
+  projectDialogue?: {
+    answers: Answer[]
+    prompt: string
+    trigger: string
+    outcome: string
+  } | null
 }
 export type CoachFeedback = {
   quote: string

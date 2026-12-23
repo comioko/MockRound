@@ -61,7 +61,7 @@ const title = computed(() => {
     case 'INTRO':
       return '自我介绍'
     case 'PROJECT':
-      return '项目经历'
+      return '项目经历' + (x.followNumber ? ' · 追问 ' + x.followNumber : '')
     case 'FINISHED':
       return coach.value ? '陪练结束' : '面试结束'
     default:

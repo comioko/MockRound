@@ -76,7 +76,7 @@ const progress = computed(() => {
   const { session, position, followNumber } = props.screen
   if (session.stage === 'GRADING') return '已保存本轮回答'
   if (session.stage === 'INTRO') return '自我介绍'
-  if (session.stage === 'PROJECT') return '项目经历'
+  if (session.stage === 'PROJECT') return '项目经历' + (followNumber ? ' · 追问 ' + followNumber : '')
   const current = session.kind === 'TECH' ? '主问题 ' + position + ' / ' + session.count : kinds[session.kind]
   return current + (followNumber ? ' · 追问 ' + followNumber : '')
 })

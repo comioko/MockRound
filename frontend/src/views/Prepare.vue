@@ -319,15 +319,28 @@ async function testMic() {
               isTech ? '项目提问不计入技术分数。' : '可以不填，开始后直接口述项目。'
             }}填写的内容将作为本场快照保存。
           </small>
+          <p v-if="isTech" class="small muted">
+            {{
+              form.followLimit
+                ? '面试官会根据你的项目回答继续追问，最多 ' +
+                  form.followLimit +
+                  ' 次；回答充分时直接进入技术题。'
+                : '项目回答后直接进入技术题，本场不追加追问。'
+            }}
+          </p>
         </template>
         <p v-if="services && !services.llm" class="warning small">
-          文本模型尚未配置，已提交的回答会保留，接入后可在报告中重试评价。
+          文本模型尚未配置，已提交的回答会保留，接入后可在报告中重试评价。{{
+            isTech && useProject ? '项目回答后会直接进入技术题。' : ''
+          }}
         </p>
         <div class="between wrap small">
           <span v-if="job && !total" class="muted">请先匹配或手选至少一个考点</span>
           <span v-else-if="isTech">
             本场 {{ total }} 道主问题{{ useProject ? ' ＋ 1 道项目题' : ''
-            }}{{ total ? ' · 约 ' + (total * 3 + (useProject ? 2 : 0)) + ' 分钟' : '' }}
+            }}{{
+              total ? ' · 约 ' + (total * 3 + (useProject ? 2 + form.followLimit * 2 : 0)) + ' 分钟' : ''
+            }}
           </span>
           <span v-else>1 道主问题 · 约 {{ form.followLimit * 2 + 1 }} 分钟</span>
           <span class="muted">

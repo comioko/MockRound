@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, AudioLines, ChevronLeft, RefreshCw, ListPlus } from '@lucide/vue'
 import { api, dateLabel, toast } from '../api'
 import { useApp } from '../store'
-import { interviewName, preparationLink, type Report, type Answer } from '../interviews'
+import { interviewName, preparationLink, type Report } from '../interviews'
 import { nextPractice, canCompareScores } from '../review'
 import ReportHighlights from '../components/ReportHighlights.vue'
 import Rehearsals from '../components/Rehearsals.vue'
@@ -24,9 +24,22 @@ const assigning = ref(false)
 const practice = computed(() => entry.value && nextPractice(entry.value, app.questions))
 const hasSupplement = computed(() => entry.value?.answers.slice(1).some((a) => !a.skipped))
 const comparable = computed(() => canCompareScores(entry.value))
-const intro = computed(() =>
-  [report.value?.background.intro, report.value?.background.projectAnswer].filter((x): x is Answer => !!x)
-)
+const intro = computed(() => report.value?.background.intro)
+const projectAnswers = computed(() => {
+  const background = report.value?.background
+  return background?.projectDialogue?.answers.length
+    ? background.projectDialogue.answers
+    : background?.projectAnswer
+      ? [background.projectAnswer]
+      : []
+})
+const projectNotice = computed(() => {
+  const outcome = report.value?.background.projectDialogue?.outcome
+  if (outcome === 'UNAVAILABLE') return '项目追问服务暂不可用，已保留回答并继续技术题。'
+  if (outcome === 'INVALID') return '未获得合适的项目追问，已保留回答并继续技术题。'
+  if (outcome === 'RECOVERED') return '项目追问等待超时，恢复后已保留回答并继续技术题。'
+  return ''
+})
 const sums = computed(() =>
   report.value?.topics.reduce((x, t) => ({ score: x.score + t.score, max: x.max + t.max }), {
     score: 0,
@@ -107,7 +120,7 @@ onMounted(async () => {
           <strong class="metric">{{ metric }}</strong>
           <span v-if="sums?.max" class="accent">{{ sums.score }} / {{ sums.max }} 分</span>
           <p class="muted small">
-            已答 {{ report.session.answered }} / {{ report.session.count }} 道主问题 ·
+            已答 {{ report.session.answered }} / {{ report.session.count }} 道技术主问题 ·
             {{ report.session.followUps }} 次追问
           </p>
           <div class="wrap small muted">
@@ -139,12 +152,22 @@ onMounted(async () => {
         @select="pick($event, true)"
         @practice="assign(true, $event)"
       />
-      <details class="surface" v-if="intro.length">
-        <summary>自我介绍与项目问答 · 不计技术分</summary>
-        <div v-for="a in intro" :key="a.roundId" class="stack-sm">
+      <details class="surface" v-if="intro">
+        <summary>自我介绍 · 不计技术分</summary>
+        <div class="stack-sm">
+          <h4>{{ intro.question }}</h4>
+          <pre class="notice">{{ intro.skipped ? '已跳过' : intro.text }}</pre>
+        </div>
+      </details>
+      <details class="surface stack" v-if="projectAnswers.length" open>
+        <summary>项目经历 · 不计技术分</summary>
+        <div v-for="(a, index) in projectAnswers" :key="a.roundId" class="stack-sm">
+          <span class="small accent">{{ index ? '项目追问 ' + index : '项目初答' }}</span>
           <h4>{{ a.question }}</h4>
+          <p v-if="index && a.trigger" class="small muted">针对上一轮回答「{{ a.trigger }}」</p>
           <pre class="notice">{{ a.skipped ? '已跳过' : a.text }}</pre>
         </div>
+        <p v-if="projectNotice" class="notice small">{{ projectNotice }}</p>
       </details>
       <div class="report-layout">
         <aside class="surface stack-sm">

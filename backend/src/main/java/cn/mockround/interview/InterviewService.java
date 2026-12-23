@@ -12,7 +12,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static cn.mockround.ai.Evaluation.*;
 import static cn.mockround.interview.Interview.*;
@@ -22,6 +21,7 @@ public class InterviewService {
     private final InterviewStore store;
     private final InterviewPlanner planner;
     private final Coaching coach;
+    private final ProjectDialogue projectDialogue;
     private final BankService bank;
     private final TransactionTemplate tx;
     private final ModelClient ai;
@@ -31,8 +31,9 @@ public class InterviewService {
 
     public InterviewService(InterviewStore store, BankService bank, TransactionTemplate tx, ModelClient ai,
                             GradingService grading, ProgressService progress, JdbcClient db, InterviewPlanner planner,
-                            Coaching coach) {
+                            Coaching coach, ProjectDialogue projectDialogue) {
         this.coach = coach;
+        this.projectDialogue = projectDialogue;
         this.planner = planner;
         this.store = store;
         this.bank = bank;
@@ -54,7 +55,9 @@ public class InterviewService {
         long id = Objects.requireNonNull(tx.execute(status -> {
             // Freeze only still-published versions after the optional external project call.
             for (var slot : slots) bank.published(slot.questionId());
-            return store.create(user,config,slots,new Background(project,null,projectPrompt,null));
+            var background = new Background(project,null,projectPrompt,null);
+            if (!project.isBlank()) background = background.withProjectDialogue(background.projectState());
+            return store.create(user,config,slots,background);
         }));
         return view(user,id);
     }
@@ -87,7 +90,8 @@ public class InterviewService {
         int answered = s.isCoaching() ? (practice.hasAnswer() ? 1 : 0)
                 : (int)s.plan().stream().filter(a -> a.awaitingRepeat() || !a.turns().isEmpty()).count();
         int follows = s.isCoaching() ? Math.max(0,practice.answers().size()-1)
-                : s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum();
+                : s.plan().stream().mapToInt(a -> Math.max(0,a.answers().size()-1)).sum()
+                    + Math.max(0,s.background().projectState().answers().size()-1);
         return new Card(s.id(),s.direction(),s.difficulty(),s.processing() ? "GRADING" : s.stage(),s.isCoaching() ? 1 : s.plan().size(),
                 answered,follows,!s.background().project().isBlank(),s.createdAt(),s.finishedAt(),
                 s.tailored(),s.guided(),s.kind(),s.followLimit());
@@ -105,22 +109,25 @@ public class InterviewService {
         Slot slot = s.current();
         String prompt = switch (s.stage()) {
             case "INTRO" -> INTRO;
-            case "PROJECT" -> s.background().projectPrompt();
+            case "PROJECT" -> s.background().projectState().prompt();
             case "QUESTION" -> slot.follow()!=null ? slot.follow().question() : bank.get(slot.questionId()).prompt();
-            case "GRADING" -> "回答已保存，正在决定下一步…";
+            case "GRADING", "PROJECT_THINKING" -> "回答已保存，正在决定下一步…";
             case "FEEDBACK" -> "本题已完成，请查看反馈。";
             default -> END;
         };
         List<Answer> history = new ArrayList<>();
-        Stream.of(s.background().intro(),s.background().projectAnswer()).filter(Objects::nonNull).forEach(history::add);
+        if (s.background().intro()!=null) history.add(s.background().intro());
+        history.addAll(s.background().projectState().answers());
         for (Slot a : s.plan()) {
             for (var prior : a.rehearsals()) history.addAll(prior.answers());
             history.addAll(a.answers());
         }
         String hint = s.guided() && "QUESTION".equals(s.stage()) ? bank.get(slot.questionId()).body().hint() : "";
         Entry feedback = s.guided() && "FEEDBACK".equals(s.stage()) ? entry(s, slot) : null;
-        return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,slot.topic(),
-                slot.follow()==null ? 0 : slot.answers().size(),expired(s),history,hint,feedback,false,slot.awaitingRepeat());
+        boolean project = "PROJECT".equals(s.stage()) || s.projectThinking();
+        return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,project ? "项目经历" : slot.topic(),
+                project ? s.background().projectState().answers().size() : slot.follow()==null ? 0 : slot.answers().size(),
+                expired(s),history,hint,feedback,false,slot.awaitingRepeat());
     }
 
     private boolean expired(Session s) {
@@ -135,7 +142,8 @@ public class InterviewService {
             if (s.finished() || !s.roundId().equals(body.roundId().toString())) return null;
             if (s.processing()) {
                 if (expired(s)) {
-                    if (s.isCoaching()) saveCoach(s,coach.next(s,false));
+                    if (s.projectThinking()) saveProject(s,s.background().projectState().complete("RECOVERED"));
+                    else if (s.isCoaching()) saveCoach(s,coach.next(s,false));
                     else saveGrade(s,null);
                 }
                 return null;
@@ -169,17 +177,24 @@ public class InterviewService {
                 store.save(s,"GRADING",0,s.plan(),updated);
                 return store.get(user,id,false);
             }
+            if ("PROJECT".equals(s.stage())) {
+                var state = bg.projectState().answer(body,s.roundId());
+                if (skip || state.answers().size()>s.followLimit()) {
+                    saveProject(s,state.complete(skip ? "SKIPPED" : "LIMIT"));
+                    return null;
+                }
+                store.save(s,"PROJECT_THINKING",s.positionNo(),s.plan(),bg.withProjectDialogue(state));
+                return store.get(user,id,false);
+            }
             var slot = s.current();
-            boolean intro = s.stage().equals("INTRO"), project = s.stage().equals("PROJECT");
+            boolean intro = s.stage().equals("INTRO");
             var follow = slot.follow();
-            String prompt = intro ? INTRO : project ? bg.projectPrompt() :
+            String prompt = intro ? INTRO :
                     follow==null ? bank.get(slot.questionId()).prompt() : follow.question();
             var answer = new Answer(s.roundId(),prompt,skip ? "" : body.text().strip(),skip ? "SKIP" : body.inputMode(),
                     follow==null ? null : follow.index(),follow==null ? "" : follow.trigger(),skip);
-            if (intro || project) {
-                var updated = new Background(bg.project(),intro ? answer : bg.intro(),bg.projectPrompt(),
-                        project ? answer : bg.projectAnswer());
-                store.save(s,intro && !bg.project().isBlank() ? "PROJECT" : "QUESTION",s.positionNo(),s.plan(),updated);
+            if (intro) {
+                store.save(s,!bg.project().isBlank() ? "PROJECT" : "QUESTION",s.positionNo(),s.plan(),bg.withIntro(answer));
                 return null;
             }
             if (skip && slot.awaitingRepeat()) {
@@ -195,7 +210,14 @@ public class InterviewService {
             return store.get(user,id,false);
         });
 
-        if (work!=null && work.isCoaching()) {
+        if (work!=null && work.projectThinking()) {
+            var next = projectDialogue.next(work.direction(),work.background().project(),work.followLimit(),
+                    work.background().projectState(),true);
+            tx.executeWithoutResult(status -> {
+                Session current = store.get(user,id,true);
+                if (current.projectThinking() && current.roundId().equals(work.roundId())) saveProject(current,next);
+            });
+        } else if (work!=null && work.isCoaching()) {
             var next = coach.next(work,true);
             tx.executeWithoutResult(status -> {
                 Session current = store.get(user,id,true);
@@ -214,6 +236,11 @@ public class InterviewService {
     private void saveCoach(Session session, Coaching.State next) {
         store.save(session,next.prompt().isBlank() ? "FINISHED" : "COACH",0,session.plan(),
                 session.background().withCoaching(next));
+    }
+
+    private void saveProject(Session session, ProjectDialogue.State next) {
+        store.save(session,next.prompt().isBlank() ? "QUESTION" : "PROJECT",session.positionNo(),session.plan(),
+                session.background().withProjectDialogue(next));
     }
 
     public Report retryCoach(long user, long id) {
@@ -372,7 +399,7 @@ public class InterviewService {
                     store.delete(user,s.id());
                     continue;
                 }
-                store.save(s,s.stage().equals("PROJECT") ? "QUESTION" : s.stage(),s.positionNo(),s.plan(),
+                store.save(s,s.stage().equals("PROJECT") || s.projectThinking() ? "QUESTION" : s.stage(),s.positionNo(),s.plan(),
                         new Background("",null,"",null));
             }
         });
