@@ -2,6 +2,8 @@
 
 面向计算机类学生的模拟面试与答题评估系统。学生端和管理端共用一个 Vue 3 应用，Java 21 后端按业务模块组织。
 
+正式模拟支持项目经历的连续追问：在面试准备中勾选“加入项目经历提问”，填写经历并设置每题追问上限（0–2 次）。面试官结合本轮及此前已确认的项目回答决定追问或转题；回答充分、跳过或达到上限时进入技术题。项目问答和追问引用单列在报告中，不计入技术分；模型不可用时保留回答并继续技术题。刷新可恢复当前轮次，旧项目记录仍可回看。
+
 ## 本地启动
 
 需要 Java 21、Maven 3.9、Node.js 22.12 或更高的 22.x 版本、npm、Docker Compose v2 及以上版本。macOS 和 Linux 在仓库根目录执行以下命令即可启动。
@@ -50,5 +52,6 @@
 
 - 关闭模型的后端可在 JVM 启动时传入 `-Dmockround.llm.key= -Dmockround.speech.key=`。运行 `(cd frontend && MOCKROUND_TEST_OFFLINE=true npm run test:e2e)`，验证待评价、预设追问、快照清理等流程。此测试开关只选择用例，不会修改服务端配置。
 - 已配置文本模型时，运行 `(cd frontend && MOCKROUND_TEST_LIVE=true npm run test:e2e -- live-training.spec.ts)`。用例会发送虚构岗位及项目、测试回答，检查组卷顺序、初答与补答评分、项目点评原文。请求可能计费，外部服务超时或评分变化可能影响测试结果。
+- 单独检查项目连续追问时，运行 `(cd backend && MOCKROUND_LIVE_PROJECT=true mvn -Dtest=LiveProjectDialogueTest test)`。仅发送两轮虚构项目回答，验证两次真实模型追问及原话来源；需要已有数据库和文本模型配置，可能计费。普通测试默认跳过它。此用例验证单次联通与格式，不替代追问质量的人工评测。
 - 已配置语音服务时，另行设置 `MOCKROUND_SYNTHETIC_WAV` 为合成中文音频的绝对路径。选择 10 秒内含“软件测试”的 PCM WAV 文件。运行 `(cd frontend && MOCKROUND_TEST_LIVE=true npm run test:e2e -- live-voice.spec.ts)`，Chrome 使用该文件模拟麦克风，检查播报、转写、修订和报告。
 - 如需保存真实联调截图，可设置 `MOCKROUND_CAPTURE_DIR` 指向仓库外的本地目录。浏览器测试默认跳过需要实际调用第三方模型的用例。
