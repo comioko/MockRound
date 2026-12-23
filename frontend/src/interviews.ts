@@ -1,5 +1,6 @@
 import type { Question, Explanation, Grade } from './types'
 
+export type QuestionMode = 'AI' | 'BANK'
 export type Focus = { topicId: number; concept: string }
 export type Match = Focus & { evidence: string }
 export type Matches = { matches: Match[]; gaps: string[]; usedModel: boolean }
@@ -29,11 +30,13 @@ export function preparationLink(r: Card) {
       direction: r.direction,
       kind: r.kind,
       mode: r.guided ? 'guide' : 'mock',
+      questionMode: r.questionMode || 'BANK',
       ...(r.tailored ? { plan: 'job' } : {})
     }
   }
 }
 export type Card = {
+  questionMode?: QuestionMode
   id: number
   kind: Kind
   guided: boolean
@@ -93,6 +96,8 @@ export type Screen = {
   transcript: Answer[]
 }
 export type Entry = {
+  questionOrigin?: 'BANK' | 'AI' | 'FALLBACK'
+  generationNotice?: string
   initial: Grade | null
   initialRetried: boolean
   usedHint: boolean

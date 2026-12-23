@@ -17,20 +17,42 @@ export const useApp = defineStore('mockround', () => {
   const isAdmin = computed(() => user.value?.role === 'ADMIN')
   const topics = computed(() => catalog.value.topics)
   const directions = computed(() => [...new Set(topics.value.flatMap((t) => t.directions.split(',')))])
+  const interviewTracks = computed(
+    () =>
+      catalog.value.interviewTracks ||
+      directions.value.map((direction) => ({
+        direction,
+        focuses: catalog.value.questions.flatMap((q) => {
+          const topic = topics.value.find(
+            (t) => t.id === q.topicId && t.directions.split(',').includes(direction)
+          )
+          return topic
+            ? [{ topicId: q.topicId, topic: topic.name, concept: q.concept, difficulty: q.difficulty }]
+            : []
+        })
+      }))
+  )
+  const interviewDirections = computed(() => [
+    ...new Set([...directions.value, ...interviewTracks.value.map((t) => t.direction)])
+  ])
   const preference = 'mockround.direction'
   const preferred = ref(sessionStorage.getItem(preference))
   const direction = computed(
-    () => directions.value.find((d) => d === preferred.value) || directions.value[0] || ''
+    () => interviewDirections.value.find((d) => d === preferred.value) || interviewDirections.value[0] || ''
   )
   function chooseDirection(value: string) {
-    if (!directions.value.includes(value)) return
+    if (!interviewDirections.value.includes(value)) return
     preferred.value = value
     sessionStorage.setItem(preference, value)
   }
   const questions = computed(() => catalog.value.questions)
 
   function topicName(id: number) {
-    return topics.value.find((t) => t.id === id)?.name || '未分类'
+    return (
+      topics.value.find((t) => t.id === id)?.name ||
+      interviewTracks.value.flatMap((t) => t.focuses).find((f) => f.topicId === id)?.topic ||
+      '未分类'
+    )
   }
   function status(family: string) {
     return progress.value.find((s) => s.family === family)
@@ -86,6 +108,8 @@ export const useApp = defineStore('mockround', () => {
     isAdmin,
     topics,
     directions,
+    interviewTracks,
+    interviewDirections,
     direction,
     chooseDirection,
     questions,

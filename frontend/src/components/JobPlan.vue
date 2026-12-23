@@ -3,9 +3,14 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { Sparkles, Check, Plus, FileText, RotateCcw } from '@lucide/vue'
 import { api } from '../api'
 import { useApp } from '../store'
-import type { Focus, Matches } from '../interviews'
+import type { Focus, Matches, QuestionMode } from '../interviews'
 
-const props = defineProps<{ direction: string; difficulty: string; llm: boolean }>()
+const props = defineProps<{
+  direction: string
+  difficulty: string
+  llm: boolean
+  questionMode: QuestionMode
+}>()
 const picks = defineModel<Focus[]>({ required: true })
 const pending = defineModel<boolean>('pending', { required: true })
 const app = useApp()
@@ -23,21 +28,47 @@ const examples: Record<string, { label: string; description: string }> = {
     label: '前端开发',
     description: '掌握 HTTP 状态码和 TCP 三次握手，熟悉 JavaScript 与 Vue，能独立开发页面。'
   },
+  'Python 开发': {
+    label: 'Python 开发',
+    description:
+      'Python 开发实习生，了解可变默认参数、浅拷贝与嵌套对象、异步任务与阻塞调用，能分析 HTTP 状态码和 MySQL 联合索引。'
+  },
+  'Go 开发': {
+    label: 'Go 开发',
+    description:
+      'Go 开发实习生，理解切片共享与追加、map 查询与存在判断、channel 关闭与接收，掌握 TCP 三次握手。'
+  },
+  'C++ 开发': {
+    label: 'C++ 开发',
+    description:
+      'C++ 开发实习生，理解 RAII 与作用域释放、unique_ptr 所有权转移、vector 扩容与引用失效，了解进程线程。'
+  },
   软件测试: {
     label: '软件测试',
     description: '能用边界值设计测试，理解 HTTP 状态码和幂等语义，有自动化测试经验优先。'
   }
 }
 const example = computed(() => examples[props.direction])
-const text = ref('')
+const text = defineModel<string>('description', { required: true })
 const offline = ref(false)
 const results = ref<Matches>()
 const manual = ref(false)
 let request: AbortController | undefined
 
 const same = (a: Focus, b: Focus) => a.topicId === b.topicId && a.concept === b.concept
-const pool = computed(() =>
-  app.topics
+const pool = computed(() => {
+  if (props.questionMode === 'AI') {
+    const focuses = app.interviewTracks.find((t) => t.direction === props.direction)?.focuses || []
+    const groups = new Map<number, { topic: { id: number; name: string }; concepts: string[] }>()
+    for (const f of focuses) {
+      if (props.difficulty !== '综合' && f.difficulty !== props.difficulty) continue
+      const group = groups.get(f.topicId) || { topic: { id: f.topicId, name: f.topic }, concepts: [] }
+      if (!group.concepts.includes(f.concept)) group.concepts.push(f.concept)
+      groups.set(f.topicId, group)
+    }
+    return [...groups.values()]
+  }
+  return app.topics
     .filter((t) => t.directions.split(',').includes(props.direction))
     .map((t) => ({
       topic: t,
@@ -52,7 +83,7 @@ const pool = computed(() =>
       ]
     }))
     .filter((t) => t.concepts.length)
-)
+})
 const selected = (f: Focus) => picks.value.some((item) => same(item, f))
 const inferred = computed(() => results.value?.matches || [])
 const added = computed(() => picks.value.filter((p) => !inferred.value.some((m) => same(m, p))))
@@ -73,8 +104,17 @@ function reset() {
   pending.value = false
 }
 watch([() => props.direction, () => props.difficulty], reset, { flush: 'sync' })
+watch(
+  () => props.direction,
+  () => {
+    if (props.questionMode === 'AI') text.value = ''
+  },
+  { flush: 'sync' }
+)
+watch(() => props.questionMode, clear, { flush: 'sync' })
 watch(example, (next, previous) => {
-  if (previous && text.value === previous.description) text.value = next?.description || ''
+  if (props.questionMode === 'BANK' && previous && text.value === previous.description)
+    text.value = next?.description || ''
 })
 watch([text, offline], () => {
   if (results.value || pending.value) reset()
@@ -93,6 +133,7 @@ async function match() {
         description: text.value.trim(),
         direction: props.direction,
         difficulty: props.difficulty,
+        questionMode: props.questionMode,
         localOnly: offline.value || !props.llm
       },
       controller.signal
@@ -142,7 +183,11 @@ async function match() {
     <small class="muted">
       {{
         llm && !offline ? '点击 AI 匹配会把岗位描述发送给第三方模型。' : '关键词匹配在本站完成。'
-      }}不保存岗位原文，面试只从已发布题目中抽取。
+      }}不保存岗位原文。{{
+        questionMode === 'AI'
+          ? '确认后根据所选考点生成本场题目，岗位要求只用于本次出题。'
+          : '面试从已发布题目中抽取。'
+      }}
     </small>
     <div v-if="results" class="notice stack-sm" aria-live="polite">
       <div class="between wrap">
@@ -189,7 +234,9 @@ async function match() {
       {{ manual ? '收起考点' : '手动选择考点' }}
     </button>
     <div v-if="manual" class="stack-sm">
-      <p v-if="!pool.length" class="warning">没有符合该难度的题目，请调整难度。</p>
+      <p v-if="!pool.length" class="warning">
+        没有符合该难度的{{ questionMode === 'AI' ? '考点' : '题目' }}，请调整难度。
+      </p>
       <div v-for="t in pool" :key="t.topic.id">
         <b class="small">{{ t.topic.name }}</b>
         <div class="chips wrap">
@@ -210,7 +257,9 @@ async function match() {
       </div>
     </div>
     <small v-if="picks.length" class="muted">更改方向或难度将清空已选考点。</small>
-    <p class="small accent" aria-live="polite">已选 {{ picks.length }} / 10 个考点，每个考点抽 1 题</p>
+    <p class="small accent" aria-live="polite">
+      已选 {{ picks.length }} / 10 个考点，每个考点{{ questionMode === 'AI' ? '生成' : '抽' }} 1 题
+    </p>
   </section>
 </template>
 <style scoped>

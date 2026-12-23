@@ -26,6 +26,7 @@ import {
   suggestedCount,
   interviewName,
   type Focus,
+  type QuestionMode,
   type Kind,
   autoVoiceKey,
   type Card,
@@ -38,13 +39,17 @@ const app = useApp()
 const router = useRouter()
 const query = useRoute().query
 const { phase, level, problem, playback, speak, record, finish, stop } = useAudio()
-const direction = app.directions.find((d) => d === query.direction) || app.direction
+const direction = app.interviewDirections.find((d) => d === query.direction) || app.direction
 const kind: Kind =
   typeof query.kind === 'string' && Object.hasOwn(kinds, query.kind) ? (query.kind as Kind) : 'TECH'
 const isTech = kind === 'TECH'
 const steps = kind === 'TECH' ? [] : outlines[kind]
 const guided = ref(query.mode === 'guide' || (!isTech && query.mode !== 'mock'))
 const job = ref(isTech && query.plan === 'job')
+const selection = ref<QuestionMode>(query.questionMode === 'BANK' ? 'BANK' : 'AI')
+const questionMode = computed<QuestionMode>(() => (guided.value ? 'BANK' : selection.value))
+const dynamic = computed(() => isTech && questionMode.value === 'AI')
+const jobDescription = ref('')
 const targets = ref<Focus[]>([])
 const matching = ref(false)
 const form = reactive({
@@ -64,16 +69,32 @@ const voice = ref(sessionStorage.getItem(autoVoiceKey) !== 'off')
 const busy = ref(false)
 const check = ref('')
 const expand = ref(false)
-const topics = computed(() => app.topics.filter((t) => t.directions.split(',').includes(form.direction)))
-const available = computed(
-  () =>
-    app.questions.filter(
-      (q) =>
-        topics.value.some((t) => t.id === q.topicId) &&
-        (!form.topicIds.length || form.topicIds.includes(q.topicId)) &&
-        (form.difficulty === '综合' || form.difficulty === q.difficulty)
-    ).length
+const trackFocuses = computed(
+  () => app.interviewTracks.find((t) => t.direction === form.direction)?.focuses || []
 )
+const topics = computed(() =>
+  dynamic.value
+    ? [...new Map(trackFocuses.value.map((f) => [f.topicId, { id: f.topicId, name: f.topic }])).values()]
+    : app.topics.filter((t) => t.directions.split(',').includes(form.direction))
+)
+const available = computed(() => {
+  if (dynamic.value)
+    return new Set(
+      trackFocuses.value
+        .filter(
+          (f) =>
+            (!form.topicIds.length || form.topicIds.includes(f.topicId)) &&
+            (form.difficulty === '综合' || form.difficulty === f.difficulty)
+        )
+        .map((f) => f.topicId + '/' + f.concept)
+    ).size
+  return app.questions.filter(
+    (q) =>
+      topics.value.some((t) => t.id === q.topicId) &&
+      (!form.topicIds.length || form.topicIds.includes(q.topicId)) &&
+      (form.difficulty === '综合' || form.difficulty === q.difficulty)
+  ).length
+})
 const total = computed(() => (!isTech ? 1 : job.value ? targets.value.length : form.count))
 const valid = computed(
   () =>
@@ -93,14 +114,23 @@ watch(
       void router.replace({ query: { ...query, direction: d } })
     }
     form.topicIds = []
+    if (dynamic.value) jobDescription.value = ''
     form.count = Math.min(suggestedCount(d), available.value || 1)
   },
   { immediate: true }
 )
+watch(questionMode, () => {
+  form.topicIds = []
+  targets.value = []
+  jobDescription.value = ''
+  matching.value = false
+  form.count = Math.min(suggestedCount(form.direction), available.value || 1)
+})
 watch(job, () => {
   form.topicIds = []
   targets.value = []
   matching.value = false
+  jobDescription.value = ''
 })
 watch([voice, guided], () => {
   stop()
@@ -138,7 +168,9 @@ async function launch() {
           difficulty: form.difficulty,
           count: total.value,
           topicIds: form.topicIds,
-          targets: job.value ? targets.value : undefined
+          targets: job.value ? targets.value : undefined,
+          questionMode: questionMode.value,
+          jobDescription: dynamic.value && job.value ? jobDescription.value.trim() : ''
         })
       : await api<Screen>('/interviews/coaching', 'POST', { ...general, kind })
     sessionStorage.setItem(autoVoiceKey, voice.value ? 'on' : 'off')
@@ -218,12 +250,37 @@ async function testMic() {
             </p>
           </template>
         </div>
+        <div v-if="isTech && !guided" class="stack-sm">
+          <h3>题目来源</h3>
+          <div class="segmented" role="group" aria-label="题目来源">
+            <button
+              type="button"
+              :aria-pressed="selection === 'AI'"
+              :class="{ active: selection === 'AI' }"
+              @click="selection = 'AI'"
+            >
+              AI 动态出题
+            </button>
+            <button
+              type="button"
+              :aria-pressed="selection === 'BANK'"
+              :class="{ active: selection === 'BANK' }"
+              @click="selection = 'BANK'"
+            >
+              题库抽题
+            </button>
+          </div>
+          <p class="small muted" v-if="dynamic">
+            按考点和难度生成本场题目，作答前固定题目与评分要点，刷新后保持一致。生成不成功时使用备用题，报告会注明来源。
+          </p>
+          <p class="small muted" v-else>从已发布题库中抽题，可在报告中继续练习相同考点。</p>
+        </div>
         <div class="divider"></div>
         <div class="fields">
           <label>
             求职方向
             <select v-model="form.direction">
-              <option v-for="d in app.directions" :key="d">{{ d }}</option>
+              <option v-for="d in app.interviewDirections" :key="d">{{ d }}</option>
             </select>
           </label>
           <label v-if="isTech">
@@ -253,11 +310,11 @@ async function testMic() {
         <div v-if="isTech" class="stack-sm">
           <div class="between wrap">
             <h3>选题方式</h3>
-            <span class="tag">可用 {{ available }} 题</span>
+            <span class="tag">可用 {{ available }} {{ dynamic ? '个考点' : '题' }}</span>
           </div>
           <div class="segmented" role="group" aria-label="选题方式">
             <button type="button" :aria-pressed="!job" :class="{ active: !job }" @click="job = false">
-              按分类抽题
+              {{ dynamic ? '按考点出题' : '按分类抽题' }}
             </button>
             <button type="button" :aria-pressed="job" :class="{ active: job }" @click="job = true">
               <ClipboardList />
@@ -269,6 +326,8 @@ async function testMic() {
           v-if="job"
           v-model="targets"
           v-model:pending="matching"
+          v-model:description="jobDescription"
+          :question-mode="questionMode"
           :direction="form.direction"
           :difficulty="form.difficulty"
           :llm="!!services?.llm"
@@ -286,7 +345,7 @@ async function testMic() {
           </div>
         </div>
         <p v-if="isTech && !job && available < form.count" class="warning small">
-          所选范围只有 {{ available }} 道可用题，请调整题量或范围。
+          所选范围只有 {{ available }} {{ dynamic ? '个可用考点' : '道可用题' }}，请调整题量或范围。
           <button v-if="available" type="button" class="link" @click="form.count = available">
             改为 {{ available }} 题
           </button>
@@ -330,7 +389,9 @@ async function testMic() {
           </p>
         </template>
         <p v-if="services && !services.llm" class="warning small">
-          文本模型尚未配置，已提交的回答会保留，接入后可在报告中重试评价。{{
+          {{
+            dynamic ? '文本模型尚未配置，本场将使用备用题。' : '文本模型尚未配置。'
+          }}已提交的回答会保留，接入后可在报告中重试评价。{{
             isTech && useProject ? '项目回答后会直接进入技术题。' : ''
           }}
         </p>
@@ -349,7 +410,13 @@ async function testMic() {
         </div>
         <button class="primary" :disabled="!valid || busy || phase !== 'idle'">
           <Play :size="18" />
-          {{ busy ? '正在准备面试…' : (voice ? '开始语音' : '开始文字') + (isTech ? '面试' : '陪练') }}
+          {{
+            busy
+              ? dynamic
+                ? '正在生成本场题目…'
+                : '正在准备面试…'
+              : (voice ? '开始语音' : '开始文字') + (isTech ? '面试' : '陪练')
+          }}
         </button>
         <small class="muted">
           开始即确认本场设置。第三方模型将处理题目、已确认的作答文本及所选项目经历，用于提问与点评。录音仅用于千问转写，系统不保存音频。

@@ -14,7 +14,8 @@ import static org.mockito.Mockito.*;
 class JobMatcherTest {
     final ModelClient model = mock(ModelClient.class);
     final InterviewPlanner planner = mock(InterviewPlanner.class);
-    final JobMatcher jobs = new JobMatcher(planner, model);
+    final DynamicQuestions dynamic = mock(DynamicQuestions.class);
+    final JobMatcher jobs = new JobMatcher(planner, model, dynamic);
 
     JobMatcherTest() {
         when(planner.pool(anyString(), anyString(), any())).thenReturn(new InterviewPlanner.Pool(
@@ -57,6 +58,23 @@ class JobMatcherTest {
                 "Java 后端实习生，熟悉 Spring 事务与事务回滚，Kafka",false));
         assertThat(result.matches()).containsExactly(new Match(1L,"声明式事务","Spring 事务"));
         assertThat(result.gaps()).containsExactly("Kafka");
+    }
+
+    @Test
+    void dynamicMatchingUsesActualFocusMetadataAndNeverGuessesFromLanguageAlone() {
+        when(dynamic.tracks()).thenReturn(List.of(new DynamicQuestions.Track("Python 开发", List.of(
+                new DynamicQuestions.FocusOption(-101,"Python","可变默认参数","基础"),
+                new DynamicQuestions.FocusOption(-101,"Python","异步任务与阻塞调用","进阶")))));
+        var empty = jobs.match(new Request("Python 开发","综合","Python 开发实习生",true,"AI"));
+        assertThat(empty.matches()).isEmpty();
+        assertThat(empty.gaps()).isEmpty();
+        var selected = jobs.match(new Request("Python 开发","综合","熟悉 Python 可变默认参数、asyncio 和 Kafka",true,"AI"));
+        assertThat(selected.matches()).extracting(Match::concept).containsExactly("可变默认参数","异步任务与阻塞调用");
+        assertThat(selected.gaps()).containsExactly("Kafka");
+        var limited = jobs.match(new Request("Python 开发","基础","asyncio",true,"AI"));
+        assertThat(limited.matches()).isEmpty();
+        assertThat(limited.gaps()).containsExactly("asyncio");
+        verifyNoInteractions(planner,model);
     }
 
     @Test

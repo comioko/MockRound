@@ -31,6 +31,7 @@ test('切换主题和岗位后刷新，在手机上保留方向、范围和题�
     await checkWidth(page)
   }
   await link(page, '进入面试准备').click()
+  await button(page, '题库抽题').click()
   await expect(page.getByLabel('求职方向')).toHaveValue('软件测试')
   await expect(page.getByLabel('主问题数量')).toHaveValue('2')
   await expect(page.getByText(`可用 ${directionQuestionCount(catalog, '软件测试')} 题`)).toBeVisible()
@@ -43,12 +44,14 @@ test('切换主题和岗位后刷新，在手机上保留方向、范围和题�
   await button(page, '前端开发').click()
   await expect(page.getByRole('heading', { name: '前端开发面试' })).toBeVisible()
   await link(page, '进入面试准备').click()
+  await button(page, '题库抽题').click()
   await expect(page.getByText(`可用 ${directionQuestionCount(catalog, '前端开发')} 题`)).toBeVisible()
 })
 
 test('确认岗位匹配、清除过期结果，按手选考点开场且不显示辅导提示', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 820 })
   await link(page, '按岗位组卷').click()
+  await button(page, '题库抽题').click()
   await button(page, '纯文字').click()
   const start = button(page, '开始文字面试')
   await expect(start).toBeDisabled()
@@ -194,6 +197,7 @@ test('语音陪练结束后不再发送多余播报请求', async ({ page }) => 
 test('切换方向更新内置示例，手填的描述保持原样，首页沿用新方向', async ({ page }) => {
   await button(page, '前端开发').click()
   await link(page, '按岗位组卷').click()
+  await button(page, '题库抽题').click()
   const direction = page.getByLabel('求职方向')
   const text = page.getByLabel(/岗位描述/)
   await button(page, '填入 前端开发示例').click()
@@ -224,6 +228,7 @@ test('切换方向更新内置示例，手填的描述保持原样，首页沿�
   await link(page, '返回首页').click()
   await expect(page.getByRole('heading', { name: '数据库开发面试' })).toBeVisible()
   await link(page, '进入面试准备').click()
+  await button(page, '题库抽题').click()
   await expect(direction).toHaveValue('数据库开发')
   await expect(page.getByLabel('主问题数量')).toHaveValue('3')
 })

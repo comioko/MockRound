@@ -17,7 +17,9 @@ export type Question = {
   kind: string
   prompt: string
 }
-export type Catalog = { topics: Topic[]; questions: Question[] }
+export type InterviewFocus = { topicId: number; topic: string; concept: string; difficulty: string }
+export type InterviewTrack = { direction: string; focuses: InterviewFocus[] }
+export type Catalog = { topics: Topic[]; questions: Question[]; interviewTracks?: InterviewTrack[] }
 export type Progress = {
   family: string
   favorite: boolean

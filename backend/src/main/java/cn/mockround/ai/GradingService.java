@@ -22,7 +22,8 @@ public class GradingService {
 
     private static final String SYSTEM = """
             依据 rubric 和 reference 给学生逐项评分。turns 是同一道题的初答与补答，逐项合并，重复内容只算一次。
-            允许等价表达。发生明确纠正时采用纠正后的答案。教师给出的每项原文依据 quote 优先，supplements 只能补充。
+            允许等价表达。发生明确纠正时采用纠正后的答案。评分项提供的依据 quote 优先，supplements 只能补充。
+            参考答案可能有误；若与依据矛盾或依据不足则用待核查，不强行按参考答案判断学生错误。
             每项只能返回一次，index、turn 从 0 开始。status 必须为 已覆盖、部分覆盖、有误、未提及、待核查 之一。
             已覆盖给该项满分，部分覆盖为 0 和满分之间的 0.5 倍数，有误/未提及/待核查给 0 分。依据不足时用待核查。
             evidence 必须复制 turns[turn].answer 中的一段连续原话，不省略，不改写。未提及则 evidence 为空，turn=-1。
@@ -33,8 +34,18 @@ public class GradingService {
 
     public Grade evaluate(Question q, List<Turn> turns, boolean live, boolean retrieval) {
         var sources = bank.sources(q);
-        if (sources.stream().anyMatch(Source::withdrawn)) throw ApiException.bad("评分资料已撤回，等待管理员复核");
         var passages = retrieval ? search.retrieve(q,turns.getLast().answer()) : List.<PassageSearch.Passage>of();
+        return evaluate(q, turns, live, sources, passages);
+    }
+
+    /** Session snapshots use their frozen rubric and evidence, without bank retrieval. */
+    public Grade evaluate(Question q, List<Turn> turns, boolean live, List<Source> sources) {
+        return evaluate(q, turns, live, sources, List.of());
+    }
+
+    private Grade evaluate(Question q, List<Turn> turns, boolean live, List<Source> sources,
+                           List<PassageSearch.Passage> passages) {
+        if (sources.stream().anyMatch(Source::withdrawn)) throw ApiException.bad("评分资料已撤回，等待管理员复核");
         List<Object> rubric = new ArrayList<>();
         for (int n = 0; n < q.body().items().size(); n++) {
             Item item = q.body().items().get(n);
@@ -44,12 +55,13 @@ public class GradingService {
         var result = model.request(live ? "面试追问与评价" : "答题评价", SYSTEM,
                 Map.of("prompt", q.prompt(), "turns",turns, "rubric",rubric,
                         "reference", q.body().reference(), "supplements", passages), Judgment.class,live);
+        if (result == null) throw ApiException.conflict("暂未获得有效评价，已保留回答");
         return validate(q.body().items(), turns, result, passages);
     }
 
     static Grade validate(List<Item> items, List<Turn> turns, Judgment judgment, List<PassageSearch.Passage> passages) {
         List<Line> lines = new ArrayList<>();
-        var values = judgment.items() == null ? List.<Decision>of() : judgment.items();
+        var values = judgment == null || judgment.items() == null ? List.<Decision>of() : judgment.items();
         for (int i = 0; i < items.size(); i++) {
             int target = i;
             var decisions = values.stream().filter(d -> d != null && d.index() == target).toList();
@@ -63,7 +75,7 @@ public class GradingService {
                     blank(d.evidence()) ? -1 : d.turn(), trim(d.reason(), 600),
                     extra == null ? null : extra.materialId(), extra == null ? "" : extra.text(), trim(d.question(),180)));
         }
-        return new Grade(lines,trim(judgment.advice(),1000));
+        return new Grade(lines,trim(judgment == null ? "未获得可核对的模型评价。" : judgment.advice(),1000));
     }
 
     private static boolean valid(Decision d, double max, List<Turn> turns, int extraCount) {
@@ -97,8 +109,11 @@ public class GradingService {
     }
 
     public Result display(Question q, Grade grade, boolean historical) {
+        return display(q, grade, historical, bank.sources(q));
+    }
+
+    public Result display(Question q, Grade grade, boolean historical, List<Source> sources) {
         if (grade == null) return null;
-        var sources = bank.sources(q);
         var marks = new ArrayList<Mark>();
         double score = 0, max = 0;
         int count = 0;

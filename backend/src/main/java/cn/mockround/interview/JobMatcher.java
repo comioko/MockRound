@@ -11,7 +11,11 @@ import java.util.regex.Pattern;
 
 @Service
 public class JobMatcher {
-    public record Request(String direction, String difficulty, String description, boolean localOnly) {}
+    public record Request(String direction, String difficulty, String description, boolean localOnly, String questionMode) {
+        public Request(String direction, String difficulty, String description, boolean localOnly) {
+            this(direction, difficulty, description, localOnly, "BANK");
+        }
+    }
     public record Match(long topicId, String concept, String evidence) {}
     public record Result(List<Match> matches, List<String> gaps, boolean usedModel) {}
     record Suggestion(String quote, int number) {}
@@ -19,8 +23,10 @@ public class JobMatcher {
 
     private final InterviewPlanner planner;
     private final ModelClient model;
+    private final DynamicQuestions dynamic;
 
-    public JobMatcher(InterviewPlanner planner, ModelClient model) {
+    public JobMatcher(InterviewPlanner planner, ModelClient model, DynamicQuestions dynamic) {
+        this.dynamic = dynamic;
         this.planner = planner;
         this.model = model;
     }
@@ -49,7 +55,16 @@ public class JobMatcher {
             Map.entry("线程池任务调度", List.of("线程池", "ThreadPoolExecutor", "Java 并发", "Java并发")),
             Map.entry("HTTP 请求语义", List.of("幂等", "HTTP")),
             Map.entry("TCP 连接建立", List.of("三次握手", "TCP")),
-            Map.entry("输入边界", List.of("边界值", "输入边界", "接口测试", "软件测试"))
+            Map.entry("输入边界", List.of("边界值", "输入边界", "接口测试", "软件测试")),
+            Map.entry("可变默认参数", List.of("可变默认参数", "默认参数")),
+            Map.entry("浅拷贝与嵌套对象", List.of("浅拷贝", "嵌套对象")),
+            Map.entry("异步任务与阻塞调用", List.of("asyncio", "异步任务", "阻塞调用")),
+            Map.entry("切片共享与追加", List.of("切片", "slice", "append")),
+            Map.entry("map 查询与存在判断", List.of("comma-ok", "map 查询", "map查询")),
+            Map.entry("channel 关闭与接收", List.of("channel", "通道关闭")),
+            Map.entry("RAII 与作用域释放", List.of("RAII")),
+            Map.entry("unique_ptr 所有权转移", List.of("unique_ptr", "所有权转移")),
+            Map.entry("vector 扩容与引用失效", List.of("vector", "引用失效"))
     );
     private static final List<String> SKILLS = List.of("JavaScript", "TypeScript", "Vue", "React", "Node.js",
             "Kafka", "RabbitMQ", "RocketMQ", "消息队列", "Docker", "Kubernetes", "Linux", "Nginx", "Elasticsearch",
@@ -59,7 +74,10 @@ public class JobMatcher {
     public Result match(Request request) {
         BankValidator.text(request.description(), 4000, "岗位描述");
         String text = request.description().strip();
-        Pool pool = planner.pool(request.direction(), request.difficulty(), List.of());
+        if (!List.of("BANK", "AI").contains(Objects.toString(request.questionMode(), "BANK")))
+            throw ApiException.bad("请选择有效的出题方式");
+        Pool pool = "AI".equals(request.questionMode()) ? dynamicPool(request) :
+                planner.pool(request.direction(), request.difficulty(), List.of());
         List<Focus> options = pool.concepts();
         var matched = new LinkedHashMap<Focus, String>();
         var missing = new LinkedHashSet<String>();
@@ -75,7 +93,7 @@ public class JobMatcher {
                     for (var skill : extraction.skills().stream().limit(20).toList()) {
                         if (skill == null || skill.quote() == null || skill.quote().isBlank() || skill.quote().length() > 40
                                 || !text.contains(skill.quote()) || skill.number() < 0 || skill.number() > options.size()) continue;
-                        if (!skill.quote().matches("(?i)Java(\\s*后端)?(实习生|工程师|开发)?")) proposals.add(skill);
+                        if (!broadLanguage(skill.quote())) proposals.add(skill);
                     }
                 }
             } catch (ApiException ignored) {
@@ -89,7 +107,7 @@ public class JobMatcher {
         for (var word : SKILLS) words.put(word, null);
         TERMS.values().forEach(names -> names.forEach(name -> words.put(name, null)));
         for (var f : options) {
-            words.putIfAbsent(pool.topics().get(f.topicId()), f);
+            if (!broadLanguage(pool.topics().get(f.topicId()))) words.putIfAbsent(pool.topics().get(f.topicId()), f);
             for (var alias : TERMS.getOrDefault(f.concept(), List.of())) words.put(alias, f);
         }
         for (var f : options) words.put(f.concept(), f);
@@ -125,6 +143,26 @@ public class JobMatcher {
         var matches = matched.entrySet().stream().sorted(Comparator.comparingInt(e -> text.indexOf(e.getValue())))
                 .map(e -> new Match(e.getKey().topicId(), e.getKey().concept(), e.getValue())).toList();
         return new Result(matches, missing.stream().limit(20).toList(), ai);
+    }
+
+    private Pool dynamicPool(Request request) {
+        BankValidator.text(request.direction(), 40, "求职方向");
+        if (!List.of("综合", "基础", "进阶", "挑战").contains(Objects.toString(request.difficulty(), "")))
+            throw ApiException.bad("面试难度无效");
+        var track = dynamic.tracks().stream().filter(t -> t.direction().equals(request.direction())).findFirst()
+                .orElseThrow(() -> ApiException.bad("请选择已有动态面试方向"));
+        var topics = new LinkedHashMap<Long,String>();
+        var questions = new ArrayList<cn.mockround.bank.Bank.Summary>();
+        for (var f : track.focuses()) {
+            topics.put(f.topicId(),f.topic());
+            if ("综合".equals(request.difficulty()) || request.difficulty().equals(f.difficulty()))
+                questions.add(new cn.mockround.bank.Bank.Summary(0,"",1,f.topicId(),f.concept(),f.difficulty(),"",""));
+        }
+        return new Pool(topics,questions);
+    }
+
+    private static boolean broadLanguage(String value) {
+        return value != null && value.strip().matches("(?i)(Java|Python|Go|Golang|C\\+\\+)(\\s*后端|\\s*开发)?(实习生|工程师|开发)?");
     }
 
     private static boolean overlaps(String a, String b) { return contains(a, b) || contains(b, a); }

@@ -43,6 +43,7 @@ async function prepare(page: Page) {
   })
   await register(page)
   await page.getByRole('link', { name: '进入面试准备' }).click()
+  await page.getByRole('button', { name: '题库抽题', exact: true }).click()
   await page.getByLabel('主问题数量').selectOption('1')
   return utterances
 }

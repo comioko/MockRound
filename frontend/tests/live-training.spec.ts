@@ -40,6 +40,7 @@ test('根据虚构岗位识别已发布考点和缺口，组卷后顺序与确�
   await expect(page.locator('.sky .orb img')).toBeVisible()
   await capture(page, '02-晴空蓝首页')
   await link(page, '按岗位组卷').click()
+  await button(page, '题库抽题').click()
   await button(page, '纯文字').click()
   await button(page, '填入 Java 实习示例').click()
   await button(page, 'AI 匹配考点').click()

@@ -50,13 +50,17 @@ public class Coaching {
 
     private final BankService bank;
     private final ModelClient model;
-    public Coaching(BankService bank, ModelClient model) { this.bank = bank; this.model = model; }
+    private final DynamicQuestions dynamic;
+    public Coaching(BankService bank, ModelClient model, DynamicQuestions dynamic) {
+        this.bank = bank; this.model = model; this.dynamic = dynamic;
+    }
 
     Background start(Config config) {
         Template template = TEMPLATES.get(Objects.toString(config.kind(), ""));
         if (template == null) throw ApiException.bad("请选择陪练类型");
         BankValidator.text(config.direction(),40,"求职方向");
-        if (bank.topics().stream().noneMatch(t -> t.supports(config.direction())))
+        if (bank.topics().stream().noneMatch(t -> t.supports(config.direction()))
+                && dynamic.tracks().stream().noneMatch(t -> t.direction().equals(config.direction())))
             throw ApiException.bad("请选择已有方向");
         if (config.followLimit() < 0 || config.followLimit() > 2) throw ApiException.bad("最多追问两次");
         String project = "PROJECT".equals(config.kind()) ? Objects.toString(config.project(), "").strip() : "";

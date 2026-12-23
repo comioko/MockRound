@@ -104,7 +104,15 @@ onMounted(async () => {
           {{ dateLabel(report.session.createdAt) }} ·
           {{ report.background.coaching ? report.session.direction : report.session.difficulty + '难度' }} ·
           {{ report.session.guided ? '辅导模式' : '模拟模式'
-          }}{{ report.session.tailored ? ' · 岗位组卷' : '' }} · #{{ id }}
+          }}{{ report.session.tailored ? ' · 岗位组卷' : ''
+          }}{{
+            report.background.coaching
+              ? ''
+              : report.session.questionMode === 'AI'
+                ? ' · AI 动态出题'
+                : ' · 题库抽题'
+          }}
+          · #{{ id }}
         </p>
       </div>
       <RouterLink class="secondary" :to="preparationLink(report.session)">
@@ -174,7 +182,7 @@ onMounted(async () => {
           <h3>逐题回看</h3>
           <button
             v-for="(e, i) in report.entries"
-            :key="e.question.id"
+            :key="e.question.family + i"
             @click="pick(i)"
             class="history-item"
             :class="{ active: active === i }"
@@ -193,8 +201,11 @@ onMounted(async () => {
             <div class="surface stack">
               <div class="meta-line wrap">
                 <span class="tag">{{ entry.outcome }}</span>
+                <span v-if="entry.questionOrigin === 'AI'" class="tag">AI 动态题</span>
+                <span v-else-if="entry.questionOrigin === 'FALLBACK'" class="tag amber">备用题</span>
                 {{ entry.topic }} · {{ entry.question.concept }} · v{{ entry.question.revision }}
               </div>
+              <p v-if="entry.generationNotice" class="notice small">{{ entry.generationNotice }}</p>
               <h3 class="prompt">{{ entry.question.prompt }}</h3>
               <Rehearsals :entry="entry" />
               <div v-if="comparable" class="wrap small muted">
@@ -238,6 +249,22 @@ onMounted(async () => {
               <template v-if="entry.explanation">
                 <h3>参考答案</h3>
                 <pre>{{ entry.explanation.reference }}</pre>
+                <details v-for="(source, i) in entry.explanation.sources" :key="source.id + '-' + i">
+                  <summary>依据 {{ i + 1 }} · {{ source.title }}</summary>
+                  <p v-if="source.withdrawn" class="warning small">资料已撤回，等待复核。</p>
+                  <template v-else>
+                    <pre class="notice">{{ source.quote }}</pre>
+                    <a
+                      v-if="source.url"
+                      :href="source.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="link"
+                    >
+                      查看来源
+                    </a>
+                  </template>
+                </details>
               </template>
               <div v-if="practice" class="wrap">
                 <button @click="assign(false)" class="secondary" :disabled="assigning">
@@ -249,8 +276,18 @@ onMounted(async () => {
                   <ArrowRight />
                 </button>
               </div>
-              <p v-else class="small muted">该考点暂无在用题目，稍后再试。</p>
-              <QuestionFeedback :id="entry.question.id" :key="entry.question.id" />
+              <div v-else class="stack-sm">
+                <p class="small muted">该考点尚无专项练习题，可以继续同方向模拟面试。</p>
+                <RouterLink class="link" :to="preparationLink(report.session)">
+                  继续同方向模拟
+                  <ArrowRight :size="16" />
+                </RouterLink>
+              </div>
+              <QuestionFeedback
+                v-if="entry.question.id > 0"
+                :id="entry.question.id"
+                :key="entry.question.id"
+              />
             </div>
           </template>
         </div>

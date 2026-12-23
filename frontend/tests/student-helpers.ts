@@ -38,6 +38,7 @@ export async function submit(page: Page, answer: string) {
 export async function boundaryQuestion(page: Page, follow: number, guided: boolean) {
   await page.getByRole('button', { name: '软件测试', exact: true }).click()
   await page.getByRole('link', { name: guided ? '技术题辅导' : '进入面试准备' }).click()
+  if (!guided) await page.getByRole('button', { name: '题库抽题', exact: true }).click()
   await page.getByRole('button', { name: '纯文字' }).click()
   await expect(page.getByLabel('求职方向')).toHaveValue('软件测试')
   await expect(page.getByLabel('主问题数量')).toHaveValue('2')

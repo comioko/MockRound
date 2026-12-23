@@ -1,6 +1,7 @@
 package cn.mockround.bank;
 
 import cn.mockround.auth.Current;
+import cn.mockround.interview.DynamicQuestions;
 import cn.mockround.common.ApiException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
@@ -14,13 +15,15 @@ import java.util.List;
 public class BankController {
     private final BankService bank;
     private final JdbcClient db;
+    private final DynamicQuestions dynamic;
 
-    public BankController(BankService bank, JdbcClient db) {
+    public BankController(BankService bank, JdbcClient db, DynamicQuestions dynamic) {
         this.bank = bank;
         this.db = db;
+        this.dynamic = dynamic;
     }
 
-    public record Catalog(List<Topic> topics, List<Summary> questions) {}
+    public record Catalog(List<Topic> topics, List<Summary> questions, List<DynamicQuestions.Track> interviewTracks) {}
     public record MaterialForm(long previous, long topicId, String title, String url, String notes, String content) {}
     public record Review(String action, String note, List<Integer> invalidItems) {}
     public record Feedback(long id, long questionId, String message, String reply, LocalDateTime createdAt) {}
@@ -28,7 +31,7 @@ public class BankController {
     public record Task(long id, String task, String outcome, long elapsedMs, LocalDateTime createdAt) {}
 
     @GetMapping("/catalog")
-    Catalog catalog() { return new Catalog(bank.topics(), bank.catalog()); }
+    Catalog catalog() { return new Catalog(bank.topics(), bank.catalog(), dynamic.tracks()); }
 
     @PostMapping("/admin/topics")
     void saveTopic(@RequestBody Topic topic) { bank.saveTopic(topic); }

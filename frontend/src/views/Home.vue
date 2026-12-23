@@ -47,7 +47,11 @@ const featured = computed(() => topics.value.slice(0, 3))
 const count = computed(() =>
   Math.min(
     suggestedCount(current.value),
-    topics.value.reduce((n, t) => n + t.total, 0)
+    new Set(
+      app.interviewTracks
+        .find((t) => t.direction === current.value)
+        ?.focuses.map((f) => f.topicId + '/' + f.concept) || []
+    ).size
   )
 )
 const heading = computed(() => {
@@ -84,7 +88,7 @@ onMounted(async () => {
   <div class="home">
     <div class="directions" role="group" aria-label="面试方向">
       <button
-        v-for="d in app.directions"
+        v-for="d in app.interviewDirections"
         :key="d"
         type="button"
         :aria-pressed="current === d"
@@ -122,7 +126,7 @@ onMounted(async () => {
           </span>
         </div>
         <p class="muted" v-else>
-          {{ app.problem ? '请稍后重新加载题库' : '当前方向暂无在用题目，请尝试其他方向或专项陪练。' }}
+          {{ app.problem ? '请稍后重新加载题库' : '当前方向暂无可用考点，请尝试其他方向或专项陪练。' }}
         </p>
         <div v-if="count" class="hero-actions">
           <RouterLink :to="prepare()" class="primary start-interview">
@@ -154,7 +158,7 @@ onMounted(async () => {
     <section class="practice-section" v-if="current">
       <div class="between wrap">
         <h2>专项陪练</h2>
-        <RouterLink v-if="count" class="more" :to="prepare({ mode: 'guide' })">
+        <RouterLink v-if="topics.length" class="more" :to="prepare({ mode: 'guide' })">
           <Lightbulb :size="17" />
           技术题辅导
           <ArrowRight :size="17" />
@@ -179,7 +183,11 @@ onMounted(async () => {
     <section class="practice-section">
       <div class="between">
         <h2>知识点练习</h2>
-        <RouterLink :to="{ path: '/practice', query: { direction: current } }" class="more">
+        <RouterLink
+          v-if="topics.length"
+          :to="{ path: '/practice', query: { direction: current } }"
+          class="more"
+        >
           查看题库
           <ArrowRight :size="17" />
         </RouterLink>
@@ -208,7 +216,9 @@ onMounted(async () => {
           <div class="bar"><div :style="{ width: (topic.done / topic.total) * 100 + '%' }"></div></div>
         </RouterLink>
       </div>
-      <div class="empty" v-if="!featured.length && !app.problem">还没有已发布的题目</div>
+      <div class="empty" v-if="!featured.length && !app.problem">
+        当前方向提供 AI 动态面试，专项题库尚未收录该方向的题目。
+      </div>
     </section>
   </div>
 </template>

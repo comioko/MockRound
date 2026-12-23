@@ -20,6 +20,7 @@ import static cn.mockround.interview.Interview.*;
 public class InterviewService {
     private final InterviewStore store;
     private final InterviewPlanner planner;
+    private final DynamicQuestions dynamic;
     private final Coaching coach;
     private final ProjectDialogue projectDialogue;
     private final BankService bank;
@@ -31,7 +32,8 @@ public class InterviewService {
 
     public InterviewService(InterviewStore store, BankService bank, TransactionTemplate tx, ModelClient ai,
                             GradingService grading, ProgressService progress, JdbcClient db, InterviewPlanner planner,
-                            Coaching coach, ProjectDialogue projectDialogue) {
+                            Coaching coach, ProjectDialogue projectDialogue, DynamicQuestions dynamic) {
+        this.dynamic = dynamic;
         this.coach = coach;
         this.projectDialogue = projectDialogue;
         this.planner = planner;
@@ -50,11 +52,23 @@ public class InterviewService {
             throw ApiException.bad("主问题数应为 1 至 10，每题最多追问 2 次");
         String project = Objects.toString(config.project(),"").strip();
         if (project.length()>4000) throw ApiException.bad("项目经历最多 4000 字");
-        var slots = planner.select(config);
+        if (!List.of("BANK", "AI").contains(Objects.toString(config.questionMode(), "BANK")))
+            throw ApiException.bad("请选择有效的出题方式");
+        if (Objects.toString(config.jobDescription(), "").length() > 4000) throw ApiException.bad("岗位描述最多 4000 字");
+        if (config.dynamic() && config.guided()) throw ApiException.bad("辅导模式使用题库练习，请切换到模拟模式进行动态出题");
+        var slots = config.dynamic() ? dynamic.prepare(config) : planner.select(config);
         String projectPrompt = project.isBlank() ? "" : projectPrompt(project);
         long id = Objects.requireNonNull(tx.execute(status -> {
             // Freeze only still-published versions after the optional external project call.
-            for (var slot : slots) bank.published(slot.questionId());
+            for (var slot : slots) {
+                if (slot.snapshot() == null) bank.published(slot.questionId());
+                else for (var source : slot.snapshot().sources()) {
+                    // Keep withdrawal ordered after this session commit, never between the final check and save.
+                    boolean gone = source.withdrawn() || source.id() > 0 && db.sql("SELECT state FROM material WHERE id=? FOR SHARE")
+                            .param(source.id()).query(String.class).optional().map("WITHDRAWN"::equals).orElse(true);
+                    if (gone) throw ApiException.conflict("出题依据已撤回，请重新准备面试");
+                }
+            }
             var background = new Background(project,null,projectPrompt,null);
             if (!project.isBlank()) background = background.withProjectDialogue(background.projectState());
             return store.create(user,config,slots,background);
@@ -94,7 +108,8 @@ public class InterviewService {
                     + Math.max(0,s.background().projectState().answers().size()-1);
         return new Card(s.id(),s.direction(),s.difficulty(),s.processing() ? "GRADING" : s.stage(),s.isCoaching() ? 1 : s.plan().size(),
                 answered,follows,!s.background().project().isBlank(),s.createdAt(),s.finishedAt(),
-                s.tailored(),s.guided(),s.kind(),s.followLimit());
+                s.tailored(),s.guided(),s.kind(),s.followLimit(),
+                s.plan().stream().anyMatch(slot -> slot.snapshot() != null) ? "AI" : "BANK");
     }
 
     public Screen view(long user,long id) {
@@ -110,7 +125,7 @@ public class InterviewService {
         String prompt = switch (s.stage()) {
             case "INTRO" -> INTRO;
             case "PROJECT" -> s.background().projectState().prompt();
-            case "QUESTION" -> slot.follow()!=null ? slot.follow().question() : bank.get(slot.questionId()).prompt();
+            case "QUESTION" -> slot.follow()!=null ? slot.follow().question() : question(slot).prompt();
             case "GRADING", "PROJECT_THINKING" -> "回答已保存，正在决定下一步…";
             case "FEEDBACK" -> "本题已完成，请查看反馈。";
             default -> END;
@@ -122,7 +137,7 @@ public class InterviewService {
             for (var prior : a.rehearsals()) history.addAll(prior.answers());
             history.addAll(a.answers());
         }
-        String hint = s.guided() && "QUESTION".equals(s.stage()) ? bank.get(slot.questionId()).body().hint() : "";
+        String hint = s.guided() && "QUESTION".equals(s.stage()) ? question(slot).body().hint() : "";
         Entry feedback = s.guided() && "FEEDBACK".equals(s.stage()) ? entry(s, slot) : null;
         boolean project = "PROJECT".equals(s.stage()) || s.projectThinking();
         return new Screen(card(s),s.roundId(),s.positionNo()+1,prompt,project ? "项目经历" : slot.topic(),
@@ -190,7 +205,7 @@ public class InterviewService {
             boolean intro = s.stage().equals("INTRO");
             var follow = slot.follow();
             String prompt = intro ? INTRO :
-                    follow==null ? bank.get(slot.questionId()).prompt() : follow.question();
+                    follow==null ? question(slot).prompt() : follow.question();
             var answer = new Answer(s.roundId(),prompt,skip ? "" : body.text().strip(),skip ? "SKIP" : body.inputMode(),
                     follow==null ? null : follow.index(),follow==null ? "" : follow.trigger(),skip);
             if (intro) {
@@ -257,14 +272,47 @@ public class InterviewService {
         return report(user,id);
     }
 
+    private Question question(Slot slot) {
+        return slot.snapshot() == null ? bank.get(slot.questionId()) : slot.snapshot().question();
+    }
+
+    /** Preserve the frozen evidence while respecting a later source withdrawal. */
+    private List<Source> sources(Slot slot) {
+        if (slot.snapshot() == null) return bank.sources(question(slot));
+        return slot.snapshot().sources().stream().map(source -> {
+            boolean gone = source.withdrawn();
+            if (source.id() > 0) {
+                try { gone |= "WITHDRAWN".equals(bank.material(source.id()).state()); }
+                catch (ApiException missing) { gone = true; }
+            }
+            return gone ? new Source(source.id(),source.title(),"",source.revision(),"",true) : source;
+        }).toList();
+    }
+
+    private Grade evaluate(Slot slot, List<Turn> turns, boolean live) {
+        return slot.snapshot() == null ? grading.evaluate(question(slot),turns,live,true)
+                : grading.evaluate(question(slot),turns,live,sources(slot));
+    }
+
+    private Result display(Slot slot, Grade grade, boolean historical) {
+        return slot.snapshot() == null ? grading.display(question(slot),grade,historical)
+                : grading.display(question(slot),grade,false,sources(slot));
+    }
+
+    private Explanation explanation(Slot slot) {
+        if (slot.snapshot() == null) return bank.explain(question(slot));
+        var body = question(slot).body();
+        return new Explanation(body.reference(),body.items().stream().map(Item::point).toList(),sources(slot));
+    }
+
     private Grade tryGrade(Slot slot, boolean live) {
-        try { return grading.evaluate(bank.get(slot.questionId()),slot.turns(),live,true); }
+        try { return evaluate(slot, slot.turns(), live); }
         catch (ApiException unavailable) { return null; }
     }
 
     private void saveGrade(Session s, Grade grade) {
         var slot = s.current();
-        Question q = bank.get(slot.questionId());
+        Question q = question(slot);
         Set<Integer> asked = slot.answers().stream().map(Answer::target).filter(Objects::nonNull).collect(Collectors.toSet());
         Next follow = null;
         if (slot.answers().size() <= s.followLimit()) {
@@ -272,7 +320,7 @@ public class InterviewService {
             if (follow!=null && follow.trigger().isBlank()) {
                 follow = new Next(follow.index(),follow.question(),slot.turns().getLast().answer());
             }
-            if (grade==null && q.invalidItems().isEmpty() && bank.sources(q).stream().noneMatch(Source::withdrawn)) {
+            if (slot.snapshot()==null && grade==null && q.invalidItems().isEmpty() && bank.sources(q).stream().noneMatch(Source::withdrawn)) {
                 // With no reliable model judgment use a reviewed clarification, without inventing a score.
                 for (int i = 0; i<q.body().items().size(); i++) {
                     if (asked.contains(i)) continue;
@@ -308,18 +356,20 @@ public class InterviewService {
     }
 
     private Entry entry(Session s, Slot slot) {
-        var q = bank.get(slot.questionId());
+        var q = question(slot);
         String outcome = slot.skipped() ? "已跳过" : slot.answers().isEmpty() ? "未考查" :
                 slot.pending() ? "待评价" : "已作答";
-        boolean old = s.finished() && bank.beforeCorrection(q,s.finishedAt());
-        var result = grading.display(q,slot.grade(),old);
+        boolean old = slot.snapshot()==null && s.finished() && bank.beforeCorrection(q,s.finishedAt());
+        var result = display(slot,slot.grade(),old);
         var initialGrade = slot.firstGrade() == null ? slot.retrospective() : slot.firstGrade();
-        var initial = slot.turns().size() == 1 ? result : grading.display(q,initialGrade,old);
+        var initial = slot.turns().size() == 1 ? result : display(slot,initialGrade,old);
         var earlier = slot.rehearsals().stream().map(r ->
-                new Previous(r.answers(),grading.display(q,r.grade(),old),r.usedHint())).toList();
+                new Previous(r.answers(),display(slot,r.grade(),old),r.usedHint())).toList();
         String correction = "DISABLED".equals(q.state()) ? q.reviewNote() : "";
         return new Entry(q.summary(),slot.topic(),slot.answers(),outcome,result,
-                slot.answers().isEmpty() ? null : bank.explain(q), correction,initial,slot.usedHint(),earlier,slot.retrospective() != null);
+                slot.answers().isEmpty() ? null : explanation(slot), correction,initial,slot.usedHint(),earlier,slot.retrospective() != null,
+                slot.snapshot()==null ? "BANK" : slot.snapshot().origin(),
+                slot.snapshot()==null ? "" : slot.snapshot().notice());
     }
 
     public Report report(long user,long id) {
@@ -344,7 +394,7 @@ public class InterviewService {
         if (!s.finished() || index<0 || index>=s.plan().size()) throw ApiException.bad("请选择已结束的面试题");
         Slot slot = s.plan().get(index);
         if (!slot.pending()) return report(user,id);
-        Grade grade = grading.evaluate(bank.get(slot.questionId()),slot.turns(),false,true);
+        Grade grade = evaluate(slot, slot.turns(), false);
         tx.executeWithoutResult(status -> {
             Session latest = store.get(user,id,true);
             if (!latest.plan().get(index).pending()) return;
@@ -362,8 +412,7 @@ public class InterviewService {
         if (slot.firstGrade() != null || slot.retrospective() != null) return report(user,id);
         if (slot.turns().size() < 2 || slot.pending() || slot.grade() == null)
             throw ApiException.bad("请先完成含补答的最终评价");
-        var question = bank.get(slot.questionId());
-        Grade initial = grading.evaluate(question,List.of(slot.turns().getFirst()),false,true);
+        Grade initial = evaluate(slot,List.of(slot.turns().getFirst()),false);
         if (initial.items().stream().allMatch(m -> "待核查".equals(m.status())))
             throw ApiException.conflict("未获得有效的初答评价，已保留最终评分");
         tx.executeWithoutResult(status -> {
@@ -379,7 +428,7 @@ public class InterviewService {
     public Summary assign(long user,long id,int index) {
         var s = store.get(user,id,false);
         if (!s.finished() || index<0 || index>=s.plan().size()) throw ApiException.bad("请选择报告中的有效题目");
-        var q = bank.get(s.plan().get(index).questionId());
+        var q = question(s.plan().get(index));
         var same = bank.catalog().stream().filter(t -> t.topicId()==q.topicId() && t.concept().equals(q.concept())).toList();
         if (same.isEmpty()) throw ApiException.bad("该考点暂时没有可用题目");
         var chosen = same.stream().filter(t -> !t.family().equals(q.family())).findFirst().orElse(same.getFirst());

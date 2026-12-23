@@ -1,0 +1,236 @@
+[
+  {
+    "key": "PY-default",
+    "topicId": -101,
+    "direction": "Python 开发",
+    "topic": "Python",
+    "concept": "可变默认参数",
+    "difficulty": "基础",
+    "title": "Python 3.12 · 默认参数（本地自编核对摘要）",
+    "url": "https://docs.python.org/3.12/tutorial/controlflow.html#default-argument-values",
+    "prompt": "Python 3.12 中定义 def record(x, values=[]): values.append(x); return values。定义后依次执行 print(record(\"甲\")) 和 print(record(\"乙\"))，期间没有其他调用。分别打印什么？怎样让省略 values 的每次调用得到独立列表？",
+    "hint": "区分函数定义时创建的默认对象和每次调用内部新建的对象。",
+    "points": [
+      {
+        "answer": "默认参数表达式在函数定义时求值一次。省略该参数的调用会复用同一个列表，因此两次打印分别是 [\"甲\"] 和 [\"甲\", \"乙\"]。",
+        "mistake": "每次调用都会自动创建一个新的默认列表。",
+        "followUp": "第二次调用使用的默认列表是在什么时候创建的？",
+        "clarify": "默认参数是在每次调用时重新求值吗？"
+      },
+      {
+        "answer": "可将默认参数写成 None，并在 values is None 时于函数内部新建列表；这样省略参数的各次调用使用独立列表。",
+        "mistake": "在函数体内继续复用默认空列表就能隔离调用。",
+        "followUp": "怎样区分未提供列表和调用者提供列表两种情况？",
+        "clarify": "如果始终把默认列表当作工作列表，调用间是否仍会共享？"
+      }
+    ]
+  },
+  {
+    "key": "PY-copy",
+    "topicId": -101,
+    "direction": "Python 开发",
+    "topic": "Python",
+    "concept": "浅拷贝与嵌套对象",
+    "difficulty": "基础",
+    "title": "Python 3.12 · copy（本地自编核对摘要）",
+    "url": "https://docs.python.org/3.12/library/copy.html",
+    "prompt": "Python 3.12 中 a = [[1], [2]]，随后 b = a.copy()，执行 b[0].append(3) 和 b.append([4])。此时 a 与 b 分别是什么？说明哪一层共享、哪一层独立。",
+    "hint": "分别考虑外层列表和其中的可变子列表。",
+    "points": [
+      {
+        "answer": "列表浅拷贝创建新的外层列表，内部元素仍引用原来的对象。因此修改 b[0] 中的子列表也影响 a[0]，a 为 [[1, 3], [2]]。",
+        "mistake": "浅拷贝会递归复制所有子列表，修改 b[0] 不影响 a。",
+        "followUp": "a[0] 和 b[0] 是否指向同一个子列表？",
+        "clarify": "浅拷贝是否等同于递归深拷贝？"
+      },
+      {
+        "answer": "外层列表 a 与 b 相互独立，给 b 追加 [4] 不会给 a 追加元素；b 为 [[1, 3], [2], [4]]。",
+        "mistake": "给 b 追加外层元素也必然给 a 追加相同元素。",
+        "followUp": "外层 append 修改的是哪个列表对象？",
+        "clarify": "两个外层列表是否具有相同的对象身份？"
+      }
+    ]
+  },
+  {
+    "key": "PY-async",
+    "topicId": -101,
+    "direction": "Python 开发",
+    "topic": "Python",
+    "concept": "异步任务与阻塞调用",
+    "difficulty": "进阶",
+    "title": "Python 3.12 · asyncio.to_thread（本地自编核对摘要）",
+    "url": "https://docs.python.org/3.12/library/asyncio-task.html#running-in-threads",
+    "prompt": "Python 3.12 的 asyncio 服务在事件循环线程运行 async def handler()，函数体直接调用一个会等待磁盘的同步读取函数。读取期间没有 await。其他协程会怎样受影响？若该读取函数只能同步调用，怎样减少它对事件循环的阻塞？不讨论 CPU 密集计算。",
+    "hint": "async 函数不会自动把内部同步工作移到别的线程。",
+    "points": [
+      {
+        "answer": "在事件循环线程直接执行阻塞 I/O 会阻塞事件循环；仅写 async def 不会使同步读取变成非阻塞，其他协程在此期间无法由该循环继续调度。",
+        "mistake": "async def 内部的同步 I/O 会自动在后台线程执行。",
+        "followUp": "读取执行时，事件循环线程还能调度其他协程吗？",
+        "clarify": "async 关键字会自动把函数体移到工作线程吗？"
+      },
+      {
+        "answer": "可以 await asyncio.to_thread(同步读取函数)，把阻塞 I/O 放到工作线程，当前协程等待结果时允许事件循环调度其他任务；此建议限定 I/O 阻塞场景。",
+        "mistake": "直接在协程中多调用几次同步读取就能让事件循环让出执行权。",
+        "followUp": "同步函数不能改写时，哪种线程封装能让事件循环继续工作？",
+        "clarify": "把同步读取交给工作线程后，是否仍需正确等待其结果？"
+      }
+    ]
+  },
+  {
+    "key": "GO-slice",
+    "topicId": -102,
+    "direction": "Go 开发",
+    "topic": "Go",
+    "concept": "切片共享与追加",
+    "difficulty": "基础",
+    "title": "Go 语言规范 · 切片与 append（本地自编核对摘要）",
+    "url": "https://go.dev/ref/spec#Appending_and_copying_slices",
+    "prompt": "Go 中 s := make([]int, 1, 2)，s[0] = 3，随后 t := append(s, 4)，再执行 t[0] = 9。没有并发操作。s[0]、len(s)、len(t) 分别是什么？如果追加后长度超过原容量，底层数组如何处理？",
+    "hint": "分别看底层数组共享与每个切片自身的长度。",
+    "points": [
+      {
+        "answer": "append 在原容量足够时复用底层数组，所以本题 s[0] 为 9。append 返回长度增加后的切片 t，其长度为 2；原切片 s 的长度仍为 1。",
+        "mistake": "append 总是复制底层数组，并且自动改写原切片 s 的长度。",
+        "followUp": "t 与 s 是否复用底层数组，原切片长度是否自动改变？",
+        "clarify": "容量足够时是否仍保证新分配底层数组？"
+      },
+      {
+        "answer": "若追加所需长度超过原容量，append 会分配容量足够的新底层数组并复制原元素，返回指向新数组的切片；具体新容量不由本题推断。",
+        "mistake": "容量不足时 append 只能失败，或者必须严格按固定倍数扩容。",
+        "followUp": "原容量不够时，追加后的元素存储在哪里？",
+        "clarify": "Go 规范是否要求每次扩容后的容量都严格翻倍？"
+      }
+    ]
+  },
+  {
+    "key": "GO-map",
+    "topicId": -102,
+    "direction": "Go 开发",
+    "topic": "Go",
+    "concept": "map 查询与存在判断",
+    "difficulty": "基础",
+    "title": "Go 语言规范 · map 索引（本地自编核对摘要）",
+    "url": "https://go.dev/ref/spec#Index_expressions",
+    "prompt": "Go 中 m := map[string]int{\"已登记\": 0}。分别执行 a, okA := m[\"已登记\"] 和 b, okB := m[\"未登记\"]。四个结果是什么？为什么只比较 a 或 b 是否为 0 不能判断键是否存在？",
+    "hint": "值的零值和键不存在是不同的信息。",
+    "points": [
+      {
+        "answer": "已存在的键返回它保存的值；本题 a 为 0，okA 为 true。map 可以合法保存元素类型的零值。",
+        "mistake": "map 中值为 0 的键会被当作不存在。",
+        "followUp": "保存了零值的已登记键会返回什么存在标记？",
+        "clarify": "map 是否禁止保存元素类型的零值？"
+      },
+      {
+        "answer": "不存在的键读取返回元素类型零值，因此 b 为 0，okB 为 false；应使用 comma-ok 的布尔结果区分不存在与已存在但值为零。",
+        "mistake": "仅凭读取结果为 0 就能可靠认定键不存在。",
+        "followUp": "两个查询值相同时，哪一个返回值提供键是否存在的信息？",
+        "clarify": "元素零值是否只能来自不存在的键？"
+      }
+    ]
+  },
+  {
+    "key": "GO-channel",
+    "topicId": -102,
+    "direction": "Go 开发",
+    "topic": "Go",
+    "concept": "channel 关闭与接收",
+    "difficulty": "基础",
+    "title": "Go 语言规范 · 关闭与接收（本地自编核对摘要）",
+    "url": "https://go.dev/ref/spec#Close",
+    "prompt": "Go 中 ch := make(chan int, 1)，先 ch <- 7，再 close(ch)。没有其他 goroutine 操作它。接着执行 v1, ok1 := <-ch 和 v2, ok2 := <-ch。两次各得到什么结果？若随后再向 ch 发送一个整数会发生什么？",
+    "hint": "关闭不会丢弃已经缓冲的值，收发两侧的关闭后行为也不同。",
+    "points": [
+      {
+        "answer": "关闭 channel 后，先前发送的缓冲值仍可被取出，所以第一次得到 7、true；缓冲耗尽后接收立即返回元素零值和 false，第二次为 0、false。",
+        "mistake": "关闭会立刻丢弃缓冲值，或者缓冲耗尽后的接收会永远阻塞。",
+        "followUp": "第一次接收是否还能取到关闭前已经发送的值？",
+        "clarify": "关闭且缓冲已空的 channel 接收是否还会等待发送者？"
+      },
+      {
+        "answer": "向已经关闭的 channel 发送会引发运行时 panic；不能把关闭后的发送当作会被忽略的操作。",
+        "mistake": "向已关闭的 channel 发送只会被静默忽略。",
+        "followUp": "关闭后发送与关闭后接收的行为是否相同？",
+        "clarify": "向已关闭的 channel 发送会返回一个普通 false 吗？"
+      }
+    ]
+  },
+  {
+    "key": "CPP-raii",
+    "topicId": -103,
+    "direction": "C++ 开发",
+    "topic": "C++",
+    "concept": "RAII 与作用域释放",
+    "difficulty": "基础",
+    "title": "C++ 工作草案 · 析构与局部对象（本地自编核对摘要）",
+    "url": "https://eel.is/c++draft/class.dtor",
+    "prompt": "C++17 中 FileGuard 在构造成功时取得文件句柄，析构函数会关闭该句柄。函数内有一个已完整构造的局部自动对象 FileGuard file;，随后通过普通 return 离开作用域。假设没有 terminate、进程强制退出或析构异常。句柄是否会释放？仅用一个普通局部裸指针保存 new 出来的对象，是否也会在指针离开作用域时自动 delete？",
+    "hint": "区分自动对象自身的析构与裸指针指向的动态对象。",
+    "points": [
+      {
+        "answer": "正常离开作用域时，已构造的局部自动对象会调用析构函数；因此本题 FileGuard 的析构函数关闭句柄。这是把资源释放绑定到对象生命周期的 RAII 用法。",
+        "mistake": "普通 return 会跳过局部自动对象的析构，文件只能等垃圾回收。",
+        "followUp": "局部 FileGuard 的生命周期在 return 时是否结束？",
+        "clarify": "正常离开作用域时是否会调用已构造自动对象的析构函数？"
+      },
+      {
+        "answer": "普通裸指针离开作用域不会自动 delete 它指向的动态对象；需要明确的资源所有者，例如合适的智能指针或 RAII 封装负责释放。",
+        "mistake": "只要局部裸指针离开作用域，它指向的 new 对象必然自动 delete。",
+        "followUp": "指针变量的生命周期与被指向动态对象的生命周期是否相同？",
+        "clarify": "裸指针是否自带所有权释放策略？"
+      }
+    ]
+  },
+  {
+    "key": "CPP-unique",
+    "topicId": -103,
+    "direction": "C++ 开发",
+    "topic": "C++",
+    "concept": "unique_ptr 所有权转移",
+    "difficulty": "基础",
+    "title": "C++ 工作草案 · unique_ptr 移动构造（本地自编核对摘要）",
+    "url": "https://eel.is/c++draft/unique.ptr.single.ctor",
+    "prompt": "C++17 中 auto a = std::make_unique<int>(5); 随后 auto b = std::move(a);。没有其他操作。移动完成后 a 和 b 分别拥有哪个对象？离开 b 的作用域时由谁释放对象？直接写 auto c = b; 是否能复制这份 unique_ptr 所有权？",
+    "hint": "考虑独占所有权、移动后源指针状态与复制构造的限制。",
+    "points": [
+      {
+        "answer": "通过移动构造把原先由 a 管理的对象所有权转给 b，a 变为空；默认删除器下 b 销毁时释放该对象。不是两个 unique_ptr 同时拥有同一对象。",
+        "mistake": "移动后 a 与 b 仍同时拥有并各自删除同一个对象。",
+        "followUp": "移动完成后源 unique_ptr 是否仍拥有对象？",
+        "clarify": "移动构造是否把独占所有权变为共享所有权？"
+      },
+      {
+        "answer": "unique_ptr 不支持复制构造，所以 auto c = b; 不能编译；若要再次转移独占所有权，需要适当的移动操作，而不是复制。",
+        "mistake": "unique_ptr 的普通复制会自动复制底层对象或形成共享所有权。",
+        "followUp": "直接从左值 b 初始化另一个 unique_ptr 会选择哪类构造？",
+        "clarify": "unique_ptr 是否提供可用的复制构造函数？"
+      }
+    ]
+  },
+  {
+    "key": "CPP-vector",
+    "topicId": -103,
+    "direction": "C++ 开发",
+    "topic": "C++",
+    "concept": "vector 扩容与引用失效",
+    "difficulty": "进阶",
+    "title": "C++ 工作草案 · vector 插入失效规则（本地自编核对摘要）",
+    "url": "https://eel.is/c++draft/vector.modifiers",
+    "prompt": "C++17 中 vector<int> v 非空且 size() == capacity()，保存 int& first = v[0] 后调用 v.push_back(9)。调用成功且没有其他操作。能否继续通过 first 访问原首元素？怎样在追加后安全访问首元素？不要求推断新的 capacity 数值。",
+    "hint": "判断本次是否发生重新分配，再讨论旧引用的有效性。",
+    "points": [
+      {
+        "answer": "新长度超过原容量时 push_back 会重新分配存储，导致指向原元素的引用、指针和迭代器失效；本题不能再通过旧引用 first 访问元素。",
+        "mistake": "vector 扩容后旧引用会自动跟踪元素迁移，因此始终有效。",
+        "followUp": "原容量已满时追加成功是否需要重新分配存储？",
+        "clarify": "原元素引用在重新分配后是否仍受有效性保证？"
+      },
+      {
+        "answer": "应在追加完成后重新通过 v[0] 取得有效的引用或值；不要再解引用旧引用。若提前 reserve 足够容量，应在 reserve 可能重新分配之后再取得引用。",
+        "mistake": "追加后重新读取旧引用就能自动修复它，或者先取引用再随意 reserve 就能保证有效。",
+        "followUp": "需要保留首元素的访问能力时，应在哪次操作之后重新取得引用？",
+        "clarify": "reserve 本身若重新分配，之前取得的引用会不会失效？"
+      }
+    ]
+  }
+]
